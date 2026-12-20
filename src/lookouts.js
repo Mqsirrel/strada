@@ -3,10 +3,10 @@ import {stageAt,sections} from './route.js'
 // Each station gives the driver a short approach to the subject. World
 // distance is always metres, including when the HUD displays miles.
 export const lookouts=[
-  [2226,'Lakeside village','Follow the waterfront past the bell tower and stone houses.'],
+  [2226,'Lakeside village','Follow the waterfront past the stone houses.'],
   [2984,'Island fortress','Look left across the water from the viaduct to Rocca dell’Airone.'],
   [4068,'Forest falls','The cascade drops into the creek on the right, beyond the timber rail.'],
-  [8180,'San Luca square','Pass the church and fountain in the old centre of San Luca.'],
+  [8180,'San Luca square','Pass the fountain in the old centre of San Luca.'],
   [8708,'Old harbour','Look toward the boats and the vaulted boatyard on the left.'],
   [14068,'High viaduct','Drive out of the trees onto the long crossing above Val di Rocca.'],
   [17168,'Gondola line','Watch the cabins cross above the snowy pass.'],

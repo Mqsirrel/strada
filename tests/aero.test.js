@@ -108,7 +108,7 @@ test('Forward speed extends the stays, heavy braking tips the blade, and simulat
 })
 
 // Independent CPU counterpart of liftWing() with the measured STR1 ranges.
-const first=67055,end=first+7461
+const first=66877,end=first+7461
 function rig(car){
   const {position,normal}=car.shell.geometry.attributes
   const [c,s,dy,dz]=pose(car),[ay,az,by,bz]=pins(car)

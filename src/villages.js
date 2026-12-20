@@ -187,8 +187,8 @@ const region=[
   ['Fiori','Belvedere','Rosa','Alba','DuePini','Pane','Luna','Sole','Gelato']
 ]
 const closeOnly=new Set(['menu','bicycle','market','cafe','planter','bench','leaves','drain'])
-const plaza=[null,{d:3361,side:1,tower:true},{d:8217,side:-1,chapel:true,tower:true},null,
-  {d:10921,side:1,chapel:true},null,null,null,{d:21772,side:-1,tower:true},null]
+const plaza=[null,{d:3361,side:1},{d:8217,side:-1,wide:true},null,
+  {d:10921,side:1,wide:true},null,null,null,{d:21772,side:-1},null]
 const gateway=[null,null,8417,null,null,null,null,null,null,null]
 const marketPlots=[2245,3359,8127,8318,10796,21665]
 const density=[.43,.58,.72,.44,.53,.27,.25,.19,.52,.33]
@@ -548,17 +548,12 @@ function roadside(start,end,id){
   }
   if(church){
     const {d,side:s}=church
-    if(church.chapel){
-      place('Cappella',d,s,9.587,.071)
-      for(const j of [-1,1])place('moor',d+j*4.716,s,6.574)
-    }
-    if(church.tower)place('Torre',d+(church.chapel?8.952:1.174),s,9.147,.145)
-    place('basin',d-(church.chapel?8.773:4.562),s,8.225)
+    place('basin',d-(church.wide?8.773:4.562),s,8.225)
     place('bench',d-12.181,s,8.815)
-    if(!church.chapel)place('bench',d+5.872,s,9.636)
+    place('bench',d+5.872,s,9.636)
     tree(d-14.272,s,9.71)
     tree(d+13.291,s,9.644)
-    if(s===1&&!church.chapel)tree(d+10.918,s,9.492)
+    if(s===1)tree(d+10.918,s,9.492)
   }
   if(gate){
     block(gate).object('Porta',gate,0,.117,heading(gate))
@@ -586,7 +581,7 @@ export async function loadVillages(u,renderer,images){
   const shelter=streetShadows(blocks,ao)
   const plots=[]
   for(const block of blocks)for(const obj of block.items){
-    const width=widths[obj.id]||{Torre:4.315,Cappella:11.647}[obj.id]
+    const width=widths[obj.id]
     if(width)plots.push({d:obj.d,l:obj.l,width:width*obj.sx,depth:7.08*obj.sz})
   }
   const material=villageSurface(u,atlas,shelter)
@@ -675,10 +670,9 @@ function streetShadows(blocks,pixels){
         const [rx,ry,r,p]=foot[id]
         stamp(s,d,q,rx*sx,ry*sy,r,p)
       }else{
-        const w=(widths[id]||{Torre:4.315,Cappella:11.647}[id])*sx
+        const w=widths[id]*sx
         stamp(s,d,q+3.4,w*.5,3.54,.79,.819)
         if(id==='Albergo'||id==='Alba')stamp(s,d,q-.226,w*.47,1.064,.546,.671)
-        if(id==='Cappella')stamp(s,d,q-.324,3.133,1.31,.478,.747)
       }
     }
     for(let k=0;k<n;k++){

@@ -8,8 +8,7 @@ import {railAt} from './sonic-state.js'
 const {abs,max,min}=Math
 const bells=[
   // road metre, side of road, strike note, second stroke delay
-  [3362,1,415.30,0],[8226,-1,329.63,1.08],[9118,-1,277.18,1.31],
-  [21773,-1,369.99,0],[22641,1,392,.901]
+  [9118,-1,277.18,1.31],[22641,1,392,.901]
 ]
 const chimePartials=[
   [.503,.64,3.8],[1,1,3.2],[1.007,.52,3.04],[1.19,.281,2.1],
