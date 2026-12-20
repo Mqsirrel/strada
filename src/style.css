@@ -7,7 +7,7 @@
  font-weight:400;color:var(--white);background:#101316;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{width:100%;height:100%;margin:0;overflow:hidden;touch-action:none;overscroll-behavior:none;user-select:none}
+html,body{width:100%;height:100%;height:100dvh;margin:0;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 [hidden]{display:none!important}
 button{color:inherit;background:none;border:0;padding:0;cursor:pointer;font:inherit;outline:none}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -184,7 +184,7 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
 }
 #overlay:after{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(ellipse at 68% 50%,transparent 39%,#06090e8c 100%)}
 #overlay.photo:after{display:none}
-.panel{padding:clamp(24px,5.75vh,91px) 0 0 var(--edge);height:100%;display:flex;flex-direction:column;align-items:flex-start;width:var(--panel);position:relative}
+.panel{padding:max(env(safe-area-inset-top),clamp(24px,5.75vh,91px)) 0 env(safe-area-inset-bottom) max(env(safe-area-inset-left),var(--edge));height:100%;display:flex;flex-direction:column;align-items:flex-start;width:var(--panel);position:relative}
 .panel .brand{font-size:clamp(19px,1.67vw,41px);margin:0 0 min(8.15vh,6vw)}
 .panel h1{font-size:clamp(34px,min(4.29vw,8.35vh),116px);font-weight:330;letter-spacing:.083em;line-height:1;margin:0;text-transform:uppercase;white-space:nowrap;position:relative;transform:skewX(-8deg)}
 .panel nav,.stack{width:100%;display:flex;flex-direction:column;margin-top:clamp(22px,6.12vh,130px);max-height:62.5vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff29 transparent;overscroll-behavior:contain;padding:2px 0 5px;text-align:left}
@@ -198,12 +198,12 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
 .row>svg,.row>.ordinal{width:1.19em;height:1.19em;stroke-width:1.43;color:#e6ebebce;transition:color .16s ease}
 .row>.end{margin-left:auto;display:inline-flex;align-items:center;gap:.56em;font-size:.9em;letter-spacing:.026em;font-variant-numeric:tabular-nums}
 .row>.end svg{width:1.05em;height:1.05em;pointer-events:auto}
-.hints{display:flex;align-items:center;gap:1.57em;position:absolute;right:var(--edge);bottom:var(--bottom);font-size:clamp(12px,1.01vw,24px);text-transform:uppercase;letter-spacing:.097em;white-space:nowrap;font-weight:500}
+.hints{display:flex;align-items:center;gap:1.57em;position:absolute;right:max(env(safe-area-inset-right),var(--edge));bottom:max(env(safe-area-inset-bottom),var(--bottom));font-size:clamp(12px,1.01vw,24px);text-transform:uppercase;letter-spacing:.097em;white-space:nowrap;font-weight:500}
 .hints button,.hints span{display:inline-flex;align-items:center;gap:.766em}
 .hints button{min-height:36px}
 .hints button:hover{color:var(--gold)}
 .hints kbd{font-size:.91em;padding:.21em .44em .1em;min-width:2.1em;background:#10131677}
-.breadcrumb{position:absolute;top:calc(var(--bottom)*1.18);right:var(--edge);display:flex;gap:1.31em;align-items:center;line-height:1.25;text-shadow:0 1px 6px #000c;font-size:clamp(14px,1.16vw,27px);letter-spacing:.045em;font-weight:390;padding:0}
+.breadcrumb{position:absolute;top:max(env(safe-area-inset-top),calc(var(--bottom)*1.18));right:max(env(safe-area-inset-right),var(--edge));display:flex;gap:1.31em;align-items:center;line-height:1.25;text-shadow:0 1px 6px #000c;font-size:clamp(14px,1.16vw,27px);letter-spacing:.045em;font-weight:390;padding:0}
 .breadcrumb i{width:1px;height:1.15em;background:#ffffffaf}
 .breadcrumb .dim{color:#ffcb5d}
 .kicker{font-size:clamp(11px,.923vw,22px);font-weight:500;color:var(--gold);text-transform:uppercase;letter-spacing:.145em}
@@ -259,7 +259,7 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
 @media (max-width:700px){
  :root{--edge:17px;--bottom:18px}
  #hud{--type:13px;--dial:clamp(103px,25vw,146px)}
- .panel,.wide .panel{width:min(90vw,388px);padding-left:6.5vw}
+ .panel,.wide .panel{width:min(90vw,388px);padding-left:max(env(safe-area-inset-left),6.5vw)}
  #overlay:not(.photo):before,#overlay.wide:not(.photo):before{width:100%;transform:none;left:0;clip-path:none;background:linear-gradient(115deg,#090d11e8,#10161aaa)}
  .panel h1,.wide .panel h1{font-size:clamp(23px,6vw,35px)}
  .hints{font-size:11px;gap:1.13em}
@@ -293,7 +293,7 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
  .panel h1,.wide .panel h1{font-size:26px}
  .panel nav,.panel .stack,.wide nav,.wide .stack{margin-top:3vh;max-height:63vh}
  .row,.wide .row{font-size:12px;min-height:32px}
- .hints{font-size:11px;bottom:7px}
+ .hints{font-size:11px;bottom:max(env(safe-area-inset-bottom),7px)}
  .breadcrumb{font-size:12px}
  .garage .subhead{font-size:17px}
  .dataRows>div{font-size:12px}
@@ -331,13 +331,13 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
 
 #gear.sequential{min-width:2.06em;letter-spacing:.025em}
 #gear.shiftReady{background:#e0331ddb;border-color:#ffcbb3;box-shadow:0 0 .47em #f0482587}
-.photo .focusRing{position:absolute;top:var(--bottom);right:var(--edge);display:flex;align-items:center;gap:1px;font-size:clamp(12px,.99vw,24px)}
+.photo .focusRing{position:absolute;top:max(env(safe-area-inset-top),var(--bottom));right:max(env(safe-area-inset-right),var(--edge));display:flex;align-items:center;gap:1px;font-size:clamp(12px,.99vw,24px)}
 .focusRing button{display:inline-flex;align-items:center;gap:.7em;min-height:36px;padding:.7em 1.12em;background:#0d1016aa;letter-spacing:.045em}
 .focusRing svg{width:1.41em;height:1.41em}
 .focusRing button:hover,.focusRing button:focus-visible{color:var(--gold);background:#0d1016df}
 @media (max-width:620px){
   .photo .tip{display:none}
-  .photo .focusRing{top:12px;right:50%;transform:translateX(50%);white-space:nowrap}
+  .photo .focusRing{top:max(env(safe-area-inset-top),12px);right:50%;transform:translateX(50%);white-space:nowrap}
 }
 
 .garage,.workshop{cursor:grab}
@@ -401,7 +401,7 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
  :is(.garage,.workshop) .panel{
   width:100%;padding:36vh 6.5vw 0;align-items:flex-start;pointer-events:none
  }
- :is(.garage,.workshop) .panel .brand{position:absolute;top:23px;left:6.5vw;margin:0;font-size:17px}
+ :is(.garage,.workshop) .panel .brand{position:absolute;top:max(env(safe-area-inset-top),23px);left:max(env(safe-area-inset-left),6.5vw);margin:0;font-size:17px}
  :is(.garage,.workshop) .stack{
   display:block;margin-top:1.75vh;max-height:calc(64vh - 116px);pointer-events:auto;
   padding-right:8px;touch-action:pan-y

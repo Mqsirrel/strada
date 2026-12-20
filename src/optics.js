@@ -203,7 +203,7 @@ const scatter=/*glsl*/`
     float distance2=dot(ray*vec2(aspect,1.),ray*vec2(aspect,1.));
     if(lightUV.z>.3&&distance2<1.6){
       float t0=noise(gl_FragCoord.xy)-.5;
-      int steps=airQuality<.746?10:airQuality<.87?14:18;
+      int steps=airQuality<.746?6:airQuality<.87?12:18;
       float stride=18./float(steps);
       vec2 stepRay=ray/float(steps);
       vec2 sampleAt=uv+stepRay*(.63+t0);

@@ -180,6 +180,9 @@ export class AudioDirector{
   initGraph(ac){
     this.ac=ac
     this.inside=undefined
+    ac.addEventListener?.('statechange',()=>{
+      if(ac===this.ac&&!this.asleep&&ac.state==='interrupted')ac.resume().catch(()=>{})
+    })
     this.mix=bus(ac,ceiling(ac),0)
     this.fx=bus(ac,this.mix,0)
     this.menu=bus(ac,this.mix,0)

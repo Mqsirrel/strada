@@ -5,7 +5,8 @@ import {asset} from './asset.js'
 // architecture atlases, all addressed in continuous UV coordinates.
 // Leave road markings, near foliage, signage, paint and instruments alone.
 const compact=new Set(['luce.webp','tramonto.webp','aretes.webp','treeline.webp',
-  'villages.webp','stella.webp','bridges.webp','forte.webp','tunnels.webp'])
+  'villages.webp','stella.webp','bridges.webp','forte.webp','tunnels.webp',
+  'slate.png','bark.png','schist.png','groves.png'])
 
 export function handheld(coarse,width,height){
   return !!coarse&&Math.min(width,height)>0&&Math.min(width,height)<=960
