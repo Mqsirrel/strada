@@ -1,7 +1,7 @@
 import {clamp,smooth} from './route.js'
+import {t,wheelLabel} from './i18n.js'
 
 const {abs,min,max,sin,exp}=Math
-const wheelLabels=['Front left','Front right','Rear left','Rear right']
 export const rupture=.902
 
 // All corners have independent histories. A slow puncture can be driven
@@ -90,6 +90,6 @@ export function tyreMessage(s){
     if(w?.burst){index=i;count++}
     else if(w?.pressure<.81&&(low<0||w.pressure<wheels[low].pressure))low=i
   }
-  if(count)return count===1?wheelLabels[index]+' tyre burst':count+' tyres burst'
-  return low>=0?wheelLabels[low]+' losing pressure':''
+  if(count)return count===1?t('tyreBurstOne',{wheel:wheelLabel(index)}):count===2?t('tyreBurstTwo'):t('tyreBurstMany',{n:count})
+  return low>=0?t('tyreLow',{wheel:wheelLabel(low)}):''
 }

@@ -1,4 +1,4 @@
-import {groups,preferenceRows,touchLabels,adjustVolume,lockReason} from './settings.js'
+import {groups,activeGroups,preferenceRows,touchLabels,adjustVolume,lockReason} from './settings.js'
 import {qualityNames} from './fidelity.js'
 import {difficultyNames} from './race.js'
 import {raceTable,raceResult} from './classification.js'
@@ -7,10 +7,11 @@ import {apertures,focusLabels,cabinFocus} from './lens.js'
 import {interiorFirst,limitView,photoCount,photoLabels,photoView} from './photo-views.js'
 import {OrbitGesture} from './orbit.js'
 import {lookouts} from './lookouts.js'
-import {sections,LENGTH,STAGE,bridges,tunnels,altitude,clamp,timeStr,finishName} from './route.js'
+import {sections,LENGTH,STAGE,bridges,tunnels,altitude,clamp,timeStr} from './route.js'
 import {lineup,colours} from './motor.js'
 import {designOptions,designFor,raceNumbers} from './livery.js'
 import {weatherNames} from './climate.js'
+import {langNames,t,sectionName,lookoutText,carType,colourName,designOptionName,designSlotName,photoLabel,apertureLabel,focusLabel,cabinFocusLabel,keyboardRows,touchGuideRows} from './i18n.js'
 const $=id=>document.getElementById(id)
 const row=(id,label,pic,right='')=>'<button class="row" data-action="'+id+'">'+(pic?.startsWith('#')?'<span class="ordinal">'+pic.slice(1)+'</span>':pic?icon(pic):'')+'<span>'+label+'</span>'+(right?'<span class="end">'+right+'</span>':'')+'</button>'
 const adjust=(id,label,right,pic)=>row(id,label,pic,icon('left',14)+right+icon('arrow',14))
@@ -18,6 +19,7 @@ const hints=(...list)=>'<div class="hints">'+list.map(([id,label,key])=>'<button
 const stats=list=>'<div class="dataRows">'+list.map(([label,val])=>'<div><span>'+label+'</span><b>'+val+'</b></div>').join('')+'</div>'
 const labels={
   ...touchLabels,
+  lang:langNames,
   layout:['Full','Minimal'],difficulty:difficultyNames,
   quality:qualityNames,frameLimit:['60 FPS','30 FPS','Display'],
   sky:['Journey','Afternoon','Sunset'],weather:weatherNames,
@@ -181,154 +183,162 @@ export class Menu {
   build(){
     const {state:s,prefs:p}=this.app
     const event=s.racing||s.competing
-    const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
-    const km=km=>(km*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km')
+    const endName=t('finishName')
+    const labelsMap={
+      lobby:t('page_lobby'),duoFinish:t('page_duoFinish'),exitPair:t('page_exitPair'),pause:t('page_pause'),
+      race:t('page_race'),standings:t('page_standings'),endRace:t('page_endRace'),settings:t('page_settings'),
+      garage:t('page_garage'),workshop:t('page_workshop'),controls:t('page_controls'),route:t('page_route'),
+      lookouts:t('page_lookouts'),viewpoint:t('page_viewpoint'),trial:t('page_trial'),finish:t('page_finish'),
+      splits:t('page_splits'),restart:t('page_restart'),endTrial:t('page_endTrial'),travel:t('page_travel'),bookmark:t('page_bookmark')
+    }
+    const km=km=>(km*(p.imperial?.621371:1)).toFixed(1)+' '+t(p.imperial?'unitMi':'unitKm')
     const car=lineup[s.carId]
     const mark=this.app.journey.option(s)
-    const bookmark=mark?row('bookmark','Saved drive','pin',km(mark/1000)):''
-    const times=s.sectorTimes.length?row('splits','Sector times','flag'):''
-    const normalHints=hints(['resume','Drive','W'],['select','Select','Enter'],['back','Back','Esc'])
-    const backHint=hints(['select','Select','Enter'],['back','Back','Esc'])
+    const bookmark=mark?row('bookmark',t('savedDrive'),'pin',km(mark/1000)):''
+    const times=s.sectorTimes.length?row('splits',t('page_splits'),'flag'):''
+    const normalHints=hints(['resume',t('driveHint'),'W'],['select',t('selectHint'),'Enter'],['back',t('backHint'),'Esc'])
+    const backHint=hints(['select',t('selectHint'),'Enter'],['back',t('backHint'),'Esc'])
+    const diffNames=labels.difficulty
+    const diffText=()=>p.lang===0?['هاوي','محترف'][p.difficulty]:diffNames[p.difficulty]
+    const raceDiffText=()=>p.lang===0?['هاوي','محترف'][s.race.difficulty]:diffNames[s.race.difficulty]
     let body='',footer=normalHints
     if(this.page==='pause'){
-      const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):
-        (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
-      body='<nav>'+row('resume','Resume','resume')+(event&&s.started?'':row('garage','Change car','car'))+
-        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+
-        row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')+'</nav>'
+      const challenge=s.competing?row('standings',t('page_standings'),'chequers',s.race.place+' / '+s.race.total)+row('endRace',t('leaveRace'),'road'):
+        (s.racing?'':row('race',t('page_race'),'chequers'))+row('trial',s.racing?t('leaveTrial'):t('page_trial'),'timer')
+      body='<nav>'+row('resume',t('resume'),'resume')+(event&&s.started?'':row('garage',t('changeCar'),'car'))+
+        (!event&&this.app.duo.online?row('lobby',t('privateDrive'),'duo'):'')+bookmark+row('route',t('routeMap'),'pin')+challenge+times+
+        row('photo',t('photoMode'),'photo')+row('settings',t('settings'),'tune')+row('controls',t('controls'),'controls')+row('restart',t('restart'),'restart')+'</nav>'
       if(s.pair){
-        const t=s.pair.peer
-        body='<nav>'+row('resume','Resume','resume')+
-          (t.active?row('duo-regroup','Regroup','duo'): '')+
-          row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+
-          row('exitPair','End private drive','close')+'</nav>'
+        const pt=s.pair.peer
+        body='<nav>'+row('resume',t('resume'),'resume')+
+          (pt.active?row('duo-regroup',t('regroup'),'duo'): '')+
+          row('photo',t('photoMode'),'photo')+row('settings',t('settings'),'tune')+row('controls',t('controls'),'controls')+
+          row('exitPair',t('endPrivateDrive'),'close')+'</nav>'
       }
-      footer=hints(['select','Select','Enter'],['resume','Resume','Esc'])
+      footer=hints(['select',t('selectHint'),'Enter'],['resume',t('resume'),'Esc'])
       if(matchMedia('(pointer:coarse)').matches){
-        const shortcuts=[['repairDrive','Repair','R']]
-        if(!event)shortcuts.unshift(['pilotDrive',s.autopilot?'Stop cruise':'Cruise','V'])
+        const shortcuts=[['repairDrive',t('repair'),'R']]
+        if(!event)shortcuts.unshift(['pilotDrive',t(s.autopilot?'stopCruise':'cruise'),'V'])
         footer=hints(...shortcuts)
       }
     }
     if(this.page==='lobby'){
       body=this.app.duo.markup(adjust)
-      footer=this.app.duo.waiting?(!this.app.duo.busy?'':hints(['back','Cancel','Esc'])):hints(['back','Back','Esc'])
+      footer=this.app.duo.waiting?(!this.app.duo.busy?'':hints(['back',t('duoCancelInvite'),'Esc'])):hints(['back',t('backHint'),'Esc'])
     }
     if(this.page==='duoFinish'||this.page==='exitPair'){
       const done=this.page==='duoFinish'
-      body='<div class="stack"><p class="driveNote">'+(done?'You reached the lighthouse. Stay connected while the other car finishes, or end the drive for both cars.':'Both drivers will return to solo mode.')+'</p>'+
-        (done?'':row('resume','Keep driving','resume'))+row('duo-leave','End for both','close')+'</div>'
+      body='<div class="stack"><p class="driveNote">'+t(done?'duoFinishDesc':'duoExitDesc')+'</p>'+
+        (done?'':row('resume',t('keepDriving'),'resume'))+row('duo-leave',t('endForBoth'),'close')+'</div>'
       footer=done?'':backHint
     }
     if(this.page==='controls'){
-      const keys=[['Accelerate',['W','↑']],['Brake / Reverse',['S','↓']],['Steer',['A','D','←','→']],['Handbrake',['Space']],['Paddles down / up',['Z','X']],['Recover & repair',['R']],['Camera',['C']],['Look left / right',['Q','E']],['Look back',['B']],['Cruise',['V']],['Photo mode',['P']],['Toggle HUD',['H']],['Toggle sound',['M']],['Fullscreen',['F']],['Pause',['Esc']]]
-      body='<div class="stack">'+stats(keys.map(([name,keys])=>[name,keys.map(v=>'<kbd>'+v+'</kbd>').join('')]))+'<div class="detail">Controller · Left stick to steer. Triggers for throttle and brake. Right stick to look around or pull it down to look back. LB and RB shift in Paddles mode. A for the handbrake, Y for camera, X for recovery and Menu to pause. In Photo mode, press C to cycle through three exterior views and four cabin views. Use F and G or LB and RB for aperture and focus.</div></div>'
+      const keys=keyboardRows()
+      body='<div class="stack">'+stats(keys.map(([name,ks])=>[name,ks.map(v=>'<kbd>'+v+'</kbd>').join('')]))+'<div class="detail">'+t('controllerDetail')+'</div></div>'
       if(matchMedia('(pointer:coarse)').matches){
         const sliding=p.steering===0
         body='<div class="stack touchGuide">'+
-          [['steer','Steer',sliding?'Slide the wheel left or right. Release to centre it.':'Hold either direction. Slide between the two buttons to turn.'],
-          ['brake','Pedals','Press the tall pedal for power or the wide one to brake. Hold the brake at a stop to reverse. Slide down to ease off.'],
-          ['rear','Cameras','Tap the viewfinder to switch views. Hold the mirror to look behind you.'],
-          ['tune','Customise','Open Settings and select Touch to move the pedals or change steering and control size.'],
-          ['restart','Repair','Tap a damage warning to repair your car. You can also choose Repair from Pause.']].map(([pic,title,desc])=>
+          touchGuideRows(sliding).map(([pic,title,desc])=>
             '<div>'+icon(pic)+'<div><b>'+title+'</b><p>'+desc+'</p></div></div>').join('')+'</div>'
       }
-      footer=hints(['back','Back','Esc'])
+      footer=hints(['back',t('backHint'),'Esc'])
     }
     if(this.page==='settings'){
       body=preferenceRows(this.app,labels,this.group)
-      footer=hints(['nextTab','Category','Q / E'],['decrease','Less','←'],['increase','More','→'],['back','Back','Esc'])
+      footer=hints(['nextTab',t('categoryHint'),'Q / E'],['decrease',t('lessHint'),'←'],['increase',t('moreHint'),'→'],['back',t('backHint'),'Esc'])
     }
     if(this.page==='garage'){
-      const paint=p.paints[s.carId]
-      body='<div class="stack"><div class="kicker">Verona &nbsp; / &nbsp; '+car.year+'</div><div class="subhead">'+car.name+'</div><div class="detail">'+car.type+'</div>'+
-       stats([['Power',car.power+' hp'],['Curb weight',car.weight.toLocaleString('en-US')+' kg'],['Top speed',Math.round(car.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')]])+
-       '<div class="kicker">'+colours[paint][0]+'</div><div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
+      const paintIdx=p.paints[s.carId]
+      const cName=colourName(paintIdx)
+      body='<div class="stack"><div class="kicker">'+t('garageOrigin')+' &nbsp; / &nbsp; '+car.year+'</div><div class="subhead">'+car.name+'</div><div class="detail">'+carType(s.carId)+'</div>'+
+       stats([[t('power'),car.power+' '+t('hp')],[t('curbWeight'),car.weight.toLocaleString('en-US')+' '+t('kg')],[t('topSpeed'),Math.round(car.speed*(p.imperial?.621371:1))+' '+t(p.imperial?'unitMph':'unitKmh')]])+
+       '<div class="kicker">'+cName+'</div><div class="swatches">'+colours.map(([,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+colourName(i)+'" title="'+colourName(i)+'" class="swatch '+(i===paintIdx?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
        lineup.map((v,i)=>row('car-'+i,v.name,'#0'+(i+1),s.carId===i?icon('check'):'')).join('')+
-       row('workshop','Customise','tune',icon('arrow',15))+'</div>'
-      footer=hints(['decrease','Paint','←'],['increase','Paint','→'],['front','Rotate','C'],['back','Done','Esc'])
+       row('workshop',t('customise'),'tune',icon('arrow',15))+'</div>'
+      footer=hints(['decrease',t('paintHint'),'←'],['increase',t('paintHint'),'→'],['front',t('rotateHint'),'C'],['back',t('doneHint'),'Esc'])
     }
     if(this.page==='workshop'){
-      const paint=p.paints[s.carId]
+      const paintIdx=p.paints[s.carId]
       const order=p.designs[s.carId]
-      body='<div class="stack"><div class="kicker">Verona &nbsp; / &nbsp; '+car.name+'</div><div class="subhead">'+colours[paint][0]+(order[0]===2?' &nbsp; Nº '+raceNumbers[s.carId]:'')+'</div>'+
-        '<div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
-        adjust('repaint','Colour',colours[paint][0])+
-        designOptions.map((choices,i)=>adjust('order-'+i,['Livery','Finish','Wheels'][i],choices[order[i]])).join('')+
-        row('factory','Restore original','restart')+'</div>'
-      footer=hints(['decrease','Prev','←'],['increase','Next','→'],['front','Rotate','C'],['back','Done','Esc'])
+      body='<div class="stack"><div class="kicker">'+t('garageOrigin')+' &nbsp; / &nbsp; '+car.name+'</div><div class="subhead">'+colourName(paintIdx)+(order[0]===2?' &nbsp; '+t('workshopNo')+' '+raceNumbers[s.carId]:'')+'</div>'+
+        '<div class="swatches">'+colours.map(([,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+colourName(i)+'" title="'+colourName(i)+'" class="swatch '+(i===paintIdx?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
+        adjust('repaint',t('colourLabel'),colourName(paintIdx))+
+        designOptions.map((choices,i)=>adjust('order-'+i,designSlotName(i),designOptionName(i,order[i],choices[order[i]]))).join('')+
+        row('factory',t('restoreOriginal'),'restart')+'</div>'
+      footer=hints(['decrease',t('prevHint'),'←'],['increase',t('nextHint'),'→'],['front',t('rotateHint'),'C'],['back',t('doneHint'),'Esc'])
     }
     if(this.page==='route'){
-      body='<div class="stack"><div class="kicker">Passo Sera &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="932" height="224"></canvas>'+bookmark+
-       (event?'':row('lookouts','Scenic starts','view',icon('arrow',15)))+
-       sections.map((v,i)=>row('sector-'+i,v.name,'#0'+(i+1),km(i*4))).join('')+
-       '<p class="detail">'+(event?'Finish or leave the event to start from a different section.':'Choose a section to start a new drive there.')+'</p></div>'
+      body='<div class="stack"><div class="kicker">'+t('routeTitle')+' &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="932" height="224"></canvas>'+bookmark+
+       (event?'':row('lookouts',t('page_lookouts'),'view',icon('arrow',15)))+
+       sections.map((_,i)=>row('sector-'+i,sectionName(i),'#0'+(i+1),km(i*4))).join('')+
+       '<p class="detail">'+t(event?'routeHintEvent':'routeHintFree')+'</p></div>'
       footer=backHint
     }
     if(this.page==='lookouts'){
-      body='<div class="stack"><div class="kicker">Passo Sera &nbsp; / &nbsp; '+km(24)+'</div>'+
-        lookouts.map(({d,name},i)=>row('site-'+i,name,'#'+String(i+1).padStart(2,'0'),km(d/1000))).join('')+'</div>'
+      body='<div class="stack"><div class="kicker">'+t('routeTitle')+' &nbsp; / &nbsp; '+km(24)+'</div>'+
+        lookouts.map(({d},i)=>row('site-'+i,lookoutText(i).name,'#'+String(i+1).padStart(2,'0'),km(d/1000))).join('')+'</div>'
       footer=backHint
     }
     if(this.page==='viewpoint'){
       const site=lookouts[this.site]
-      body='<div class="stack"><div class="kicker">'+site.section+' &nbsp; / &nbsp; '+km(site.d/1000)+'</div><div class="subhead">'+site.name+'</div>'+
-        '<div class="detail">'+site.description+'</div><br>'+row('siteNow','Start drive','resume')+row('back','Back','left')+'</div>'
+      const copy=lookoutText(this.site)
+      body='<div class="stack"><div class="kicker">'+sectionName(sections.findIndex(v=>v.name===site.section))+' &nbsp; / &nbsp; '+km(site.d/1000)+'</div><div class="subhead">'+copy.name+'</div>'+
+        '<div class="detail">'+copy.description+'</div><br>'+row('siteNow',t('startDrive'),'resume')+row('back',t('back'),'left')+'</div>'
       footer=backHint
     }
     if(this.page==='race'){
-      body='<div class="stack"><div class="kicker">Passo Sera &nbsp; / &nbsp; '+km(24)+'</div><div class="subhead">Six cars to '+finishName+'</div>'+
-        '<div class="detail">Start on throttle. The first car across the line wins. Watch for wet braking zones and slower cars in the tunnels.</div>'+
-        raceTable(s,p)+row('raceNow','Start race','chequers')+adjust('set-difficulty','Difficulty',difficultyNames[p.difficulty])+row('back','Back','left')+'</div>'
+      body='<div class="stack"><div class="kicker">'+t('routeTitle')+' &nbsp; / &nbsp; '+km(24)+'</div><div class="subhead">'+t('sixCarsTo',{name:endName})+'</div>'+
+        '<div class="detail">'+t('raceIntro')+'</div>'+
+        raceTable(s,p)+row('raceNow',t('startRace'),'chequers')+adjust('set-difficulty',t('difficulty'),diffText())+row('back',t('back'),'left')+'</div>'
       footer=backHint
     }
     if(this.page==='standings'){
-      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+km(24)+'</div><div class="subhead">'+(s.finished?raceResult(s):timeStr(s.timing))+'</div>'+
-        raceTable(s,p)+row('back','Back','left')+'</div>'
+      body='<div class="stack"><div class="kicker">'+raceDiffText()+' &nbsp; / &nbsp; '+km(24)+'</div><div class="subhead">'+(s.finished?raceResult(s):timeStr(s.timing))+'</div>'+
+        raceTable(s,p)+row('back',t('back'),'left')+'</div>'
       footer=backHint
     }
     if(['restart','trial','endTrial','endRace','travel','bookmark'].includes(this.page)){
+      const markSec=mark?Math.floor(mark/STAGE):0
       const message={
-        restart:['Back to the start','This will restart the entire route.','Restart','restartNow'],
-        trial:['One road. Six sectors.','Drive all '+km(24)+' to '+finishName+' against the clock. Traffic and cruise are off. Impacts and recoveries add time. The clock starts on throttle.','Start time trial','trialNow'],
-        endRace:['Switch to free drive','End this race and continue from here in a repaired car.','Leave race','endRaceNow'],
-        endTrial:['Switch to free drive','End this attempt and continue driving from here.','Leave time trial','endTrialNow'],
-        bookmark:[sections[Math.floor(mark/STAGE)].name,'Pick up at '+km(mark/1000)+' in the '+car.name+'. You’ll start parked with a repaired car.','Continue drive','bookmarkNow'],
-        travel:[sections[this.choice||0].name,'Start a new drive here with your current car and paint.','Start drive','travelNow']
+        restart:[t('restartTitle'),t('restartDesc'),t('restart'),'restartNow'],
+        trial:[t('trialTitle'),t('trialDesc',{km:km(24),name:endName}),t('startTrial'),'trialNow'],
+        endRace:[t('endRaceTitle'),t('endRaceDesc'),t('leaveRace'),'endRaceNow'],
+        endTrial:[t('endTrialTitle'),t('endTrialDesc'),t('leaveTrial'),'endTrialNow'],
+        bookmark:[sectionName(markSec),t('bookmarkDesc',{km:km(mark/1000),car:car.name}),t('continueDrive'),'bookmarkNow'],
+        travel:[sectionName(this.choice||0),t('travelDesc'),t('startDrive'),'travelNow']
       }[this.page]
       const line=this.app.trial.target(p.rival)
-      const rival=line===this.app.trial.best&&line?'Best ghost':line?(p.rival===0?'Auto':'Pace car'):'Off'
+      const rival=line===this.app.trial.best&&line?t('bestGhost'):line?t(p.rival===0?'paceLabel':'paceCar'):t('offLabel')
       body='<div class="stack"><div class="subhead">'+message[0]+'</div><div class="detail">'+message[1]+'</div>'+
-        (this.page==='trial'?stats([['Personal best',p.best?timeStr(p.best):'—']]):'<br>')+
-        row(message[3],message[2],'resume')+(this.page==='trial'?adjust('set-rival','Rival',rival+(line?' · '+timeStr(line.duration):'')):'')+row('back','Back','left')+'</div>'
+        (this.page==='trial'?stats([[t('personalBest'),p.best?timeStr(p.best):'—']]):'<br>')+
+        row(message[3],message[2],'resume')+(this.page==='trial'?adjust('set-rival',t('rival'),rival+(line?' · '+timeStr(line.duration):'')):'')+row('back',t('back'),'left')+'</div>'
       footer=backHint
     }
     if(this.page==='splits'){
-      body='<div class="stack"><div class="kicker">'+(s.competing?'Road race':s.racing?'Time trial':'Free drive')+' &nbsp; / &nbsp; '+car.name+'</div>'+
-        this.app.sectors.table(s,this.app.trial,p)+row('back','Back','left')+'</div>'
+      body='<div class="stack"><div class="kicker">'+t(s.competing?'hudRoadRace':s.racing?'hudTimeTrial':'hudFreeDrive')+' &nbsp; / &nbsp; '+car.name+'</div>'+
+        this.app.sectors.table(s,this.app.trial,p)+row('back',t('back'),'left')+'</div>'
       footer=backHint
     }
     if(this.page==='finish'&&s.competing){
-      const h=s.race.place===1?'Winner':s.race.place+' of '+s.race.total
-      labelsMap.finish=h
-      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+finishName+' &nbsp; / &nbsp; '+km(24)+'</div>'+
-        '<div class="subhead">'+timeStr(s.timing)+(s.race.place>1?' &nbsp; <small>+'+s.race.leaderGapTime.toFixed(3)+' s</small>':'')+'</div>'+
-        raceTable(s,p)+row('restartNow','Race again','restart')+times+row('freeNow','Free drive','road')+row('photo','Photo mode','photo')+'</div>'
-      footer=hints(['select','Select','Enter'])
+      labelsMap.finish=s.race.place===1?t('winner'):t('placeOf',{n:s.race.place,total:s.race.total})
+      body='<div class="stack"><div class="kicker">'+raceDiffText()+' &nbsp; / &nbsp; '+endName+' &nbsp; / &nbsp; '+km(24)+'</div>'+
+        '<div class="subhead">'+timeStr(s.timing)+(s.race.place>1?' &nbsp; <small>+'+s.race.leaderGapTime.toFixed(3)+' '+t('unitSec')+'</small>':'')+'</div>'+
+        raceTable(s,p)+row('restartNow',t('raceAgain'),'restart')+times+row('freeNow',t('freeDrive'),'road')+row('photo',t('photoMode'),'photo')+'</div>'
+      footer=hints(['select',t('selectHint'),'Enter'])
     }else if(this.page==='finish'){
-      body='<div class="stack"><div class="kicker">'+(s.racing?(this.app.record?'New personal best':'Time trial'):'Drive complete')+'</div><div class="subhead">'+finishName+'</div>'+
-        stats([['Distance',km((LENGTH-s.entry)/1000)],['Time',timeStr(s.timing)],['Peak speed',Math.round(s.peak*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')],s.racing?['Penalties','+'+s.penalty+' s']:['Overtakes',String(s.passes)]])+
-        row('restartNow',s.racing?'Retry trial':'Drive again','restart')+times+(s.racing?row('freeNow','Free drive','road'):row('trialNow','Time trial','timer'))+row('photo','Photo mode','photo')+(s.racing?'':row('route','Route map','pin'))+'</div>'
-      footer=hints(['select','Select','Enter'])
+      body='<div class="stack"><div class="kicker">'+(s.racing?t(this.app.record?'newRecord':'hudTimeTrial'):t('driveComplete'))+'</div><div class="subhead">'+endName+'</div>'+
+        stats([[t('distance'),km((LENGTH-s.entry)/1000)],[t('time'),timeStr(s.timing)],[t('peakSpeed'),Math.round(s.peak*(p.imperial?.621371:1))+' '+t(p.imperial?'unitMph':'unitKmh')],s.racing?[t('penalties'),'+'+s.penalty+' '+t('unitSec')]:[t('overtakes'),String(s.passes)]])+
+        row('restartNow',t(s.racing?'retryTrial':'driveAgain'),'restart')+times+(s.racing?row('freeNow',t('freeDrive'),'road'):row('trialNow',t('page_trial'),'timer'))+row('photo',t('photoMode'),'photo')+(s.racing?'':row('route',t('routeMap'),'pin'))+'</div>'
+      footer=hints(['select',t('selectHint'),'Enter'])
     }
     if(this.page==='photo'){
       const seated=!!this.orbit.seat
-      const title=photoLabels[this.photoIndex]+(seated?' · Drag to look around':' · Drag to orbit')
-      const focus=seated?cabinFocus:focusLabels
-      this.root.innerHTML='<div class="tip">'+title+' &nbsp; · &nbsp; Scroll or pinch to zoom</div>'+
-        '<div class="focusRing"><button data-action="aperture" aria-label="Aperture" title="Aperture (F)">'+icon('iris',18)+apertures[this.orbit.aperture]+'</button>'+
-        (this.orbit.aperture?'<button data-action="focus" aria-label="Focus distance" title="Focus distance (G)">'+icon('view',17)+focus[this.orbit.focus]+'</button>':'')+'</div><div class="hints">'+
-        ['front','set-sky','download','back'].map((a,i)=>'<button data-action="'+a+'">'+icon(['view','sun','save','close'][i])+' '+['Camera','Light','Save photo','Exit'][i]+'</button>').join('')+'</div>'
+      const title=photoLabel(this.photoIndex)+' · '+t(seated?'dragLook':'dragOrbit')
+      const focusText=seated?cabinFocusLabel(this.orbit.focus):focusLabel(this.orbit.focus)
+      this.root.innerHTML='<div class="tip">'+title+' &nbsp; · &nbsp; '+t('scrollZoom')+'</div>'+
+        '<div class="focusRing"><button data-action="aperture" aria-label="'+t('aperture')+'" title="'+t('aperture')+' (F)">'+icon('iris',18)+apertureLabel(this.orbit.aperture)+'</button>'+
+        (this.orbit.aperture?'<button data-action="focus" aria-label="'+t('focusDist')+'" title="'+t('focusDist')+' (G)">'+icon('view',17)+focusText+'</button>':'')+'</div><div class="hints">'+
+        ['front','set-sky','download','back'].map((a,i)=>'<button data-action="'+a+'">'+icon(['view','sun','save','close'][i])+' '+t(['photoCam','photoLight','photoSave','photoExit'][i])+'</button>').join('')+'</div>'
     }else{
       const meta=car.name+'<i></i><span class="dim">'+km(s.d/1000)+'</span>'
       this.root.innerHTML='<div class="panel">'+brand+'<h1>'+labelsMap[this.page]+'</h1>'+body+'</div><div class="breadcrumb">'+meta+'</div>'+footer
@@ -348,7 +358,7 @@ export class Menu {
     this.index=i
     this.items.forEach((b,k)=>b.classList.toggle('selected',k===i))
     if(this.page==='settings'){
-      const [, ,help]=groups[this.group][1][i]
+      const [, ,help]=activeGroups()[this.group][1][i]
       const text=this.root.querySelector('.optionHelp')
       if(text)text.textContent=help
     }

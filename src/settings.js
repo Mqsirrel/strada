@@ -1,5 +1,6 @@
 import {icon} from './icons.js'
 import {clamp} from './route.js'
+import {getLang,t,settingsGroupsAr,optionLabels} from './i18n.js'
 
 export const touchLabels={
   steering:['Slider','Buttons'],
@@ -9,6 +10,7 @@ export const touchLabels={
 }
 export const groups=[
   ['Video',[
+    ['lang','Language','Switch between Arabic and English.'],
     ['quality','Graphics','Higher detail draws more distant trees, rocks and road furniture.'],
     ['dynamic','Adaptive resolution','Adjust resolution while driving to keep the picture moving smoothly.'],
     ['frameLimit','Frame limit','Display follows your screen’s refresh rate.'],
@@ -44,21 +46,25 @@ export const groups=[
     ['contrast','Visibility','Set the contrast of the controls over the road.']
   ]]
 ]
+export function activeGroups(){
+  return getLang()===0?settingsGroupsAr:groups
+}
 export function lockReason(app,key){
   const s=app.state,event=s.racing||s.competing
-  if(s.pair&&['weather','sky'].includes(key))return 'Set by host'
-  if(s.pair&&['traffic','rival','cinematic'].includes(key))return 'Private drive'
-  if(event&&['traffic','cinematic'].includes(key)||s.competing&&key==='rival')return s.racing?'Off in trial':'Off in race'
-  if(key==='cinematic'&&app.reducedMotion.matches)return 'Reduced motion'
-  if(key==='reach'&&app.prefs.steering===1)return 'Slider only'
-  if(key==='fullscreen'&&document.fullscreenEnabled===false)return 'Unavailable'
+  if(s.pair&&['weather','sky'].includes(key))return t('lockHost')
+  if(s.pair&&['traffic','rival','cinematic'].includes(key))return t('lockPair')
+  if(event&&['traffic','cinematic'].includes(key)||s.competing&&key==='rival')return t(s.racing?'lockTrial':'lockRace')
+  if(key==='cinematic'&&app.reducedMotion.matches)return t('lockMotion')
+  if(key==='reach'&&app.prefs.steering===1)return t('lockSlider')
+  if(key==='fullscreen'&&document.fullscreenEnabled===false)return t('lockUnavail')
   return ''
 }
 export function preferenceRows(app,labels,group){
   const p=app.prefs
-  const tabs='<div class="settingTabs" role="group" aria-label="Settings categories">'+
-    groups.map(([title],i)=>'<button data-action="tab-'+i+'" aria-pressed="'+(i===group)+'">'+title+'</button>').join('')+'</div>'
-  const items=groups[group][1].map(([key,title,help])=>{
+  const list=activeGroups()
+  const tabs='<div class="settingTabs" role="group" aria-label="'+t('catsAria')+'">'+
+    list.map(([title],i)=>'<button data-action="tab-'+i+'" aria-pressed="'+(i===group)+'">'+title+'</button>').join('')+'</div>'
+  const items=list[group][1].map(([key,title])=>{
     const action='set-'+key
     const blocked=lockReason(app,key)
     let control,extra=''
@@ -67,7 +73,8 @@ export function preferenceRows(app,labels,group){
       const percent=Math.round(100*p[key])
       return '<label class="row soundLevel" data-action="'+action+'"><span>'+title+'</span><input aria-label="'+title+'" type="range" min="0" max="100" step="1" value="'+percent+'" style="--volume:'+percent+'%"><output>'+percent+'%</output></label>'
     }else if(key in labels||key==='imperial'||key==='leftPedals'){
-      const value=key==='imperial'?p.imperial?'mph':'km/h':key==='leftPedals'?p.leftPedals?'Left':'Right':labels[key][p[key]]
+      const opts=optionLabels(key)||labels[key]
+      const value=key==='imperial'?t(p.imperial?'unitMph':'unitKmh'):key==='leftPedals'?t(p.leftPedals?'valLeft':'valRight'):opts[p[key]]
       control='<span class="end options">'+icon('minus',18)+'<b>'+value+'</b>'+icon('plus',18)+'</span>'
     }else{
       const on=key==='muted'?!p.muted:key==='fullscreen'?!!document.fullscreenElement:!!p[key]
@@ -76,7 +83,7 @@ export function preferenceRows(app,labels,group){
     }
     return '<button class="row" data-action="'+action+'"'+extra+(blocked?' aria-disabled="true"':'')+'><span>'+title+'</span>'+control+'</button>'
   })
-  return tabs+'<nav class="setList" aria-label="'+groups[group][0]+'">'+items.join('')+'</nav><p class="optionHelp"></p>'
+  return tabs+'<nav class="setList" aria-label="'+list[group][0]+'">'+items.join('')+'</nav><p class="optionHelp"></p>'
 }
 export function adjustVolume(menu,target,commit){
   const row=target.closest('.soundLevel')

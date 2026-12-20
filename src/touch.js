@@ -1,23 +1,24 @@
 import {clamp} from './route.js'
 import {icon} from './icons.js'
+import {t} from './i18n.js'
 
 function pedal(gas){
   const paths=gas?
     '<rect x="7" y="3" width="32" height="66" rx="8"/><path d="M16 14v44m7-44v44m7-44v44"/>':
     '<rect x="3" y="6" width="52" height="37" rx="7"/><path d="M13 17h32M13 24.5h32M13 32h32"/>'
-  return '<button class="pedal" aria-label="'+(gas?'Accelerate':'Brake or reverse')+'" data-hold="'+(gas?'throttle':'brake')+'">'+
+  return '<button class="pedal" aria-label="'+t(gas?'touchGas':'touchBrake')+'" data-hold="'+(gas?'throttle':'brake')+'">'+
     '<svg viewBox="0 0 '+(gas?'46 72':'58 49')+'" fill="none" stroke="currentColor" aria-hidden="true">'+paths+'</svg></button>'
 }
 export function touchLayout(){
   return '<div id="touch">'+
     '<div class="touchSteer">'+
-      '<button class="handSlide" data-hold="steer" aria-label="Slide left and right to steer">'+
+      '<button class="handSlide" data-hold="steer" aria-label="'+t('touchSlide')+'">'+
         '<span class="meter"><i></i></span><span class="slideGrip">'+icon('steer',31)+'</span>'+icon('left',20)+icon('arrow',20)+'</button>'+
-      '<button data-hold="left" aria-label="Steer left">'+icon('left',30)+'</button>'+
-      '<button data-hold="right" aria-label="Steer right">'+icon('arrow',30)+'</button>'+
+      '<button data-hold="left" aria-label="'+t('touchLeft')+'">'+icon('left',30)+'</button>'+
+      '<button data-hold="right" aria-label="'+t('touchRight')+'">'+icon('arrow',30)+'</button>'+
     '</div>'+
-    '<div class="touchShift" id="paddles" hidden><button data-do="downshift" aria-label="Shift down">−</button><button data-do="upshift" aria-label="Shift up">+</button></div>'+
-    '<div class="touchDrive"><button data-hold="hand" aria-label="Handbrake">'+icon('brake',24)+'</button>'+pedal(false)+pedal(true)+'</div>'+
+    '<div class="touchShift" id="paddles" hidden><button data-do="downshift" aria-label="'+t('touchDown')+'">−</button><button data-do="upshift" aria-label="'+t('touchUp')+'">+</button></div>'+
+    '<div class="touchDrive"><button data-hold="hand" aria-label="'+t('touchHand')+'">'+icon('brake',24)+'</button>'+pedal(false)+pedal(true)+'</div>'+
     '</div>'
 }
 export function setTouch(root,p){
@@ -27,8 +28,8 @@ export function setTouch(root,p){
   root.dataset.contrast=p.contrast??1
 }
 export function steeringAt(position,reach){
-  const x=clamp(position/([.54,.715,.89][reach]??.715),-1,1)
-  return Math.sign(x)*Math.pow(clamp((Math.abs(x)-.048)/.952,0,1),1.35)
+  const x=clamp(position/([.42,.56,.74][reach]??.56),-1,1)
+  return Math.sign(x)*Math.pow(clamp((Math.abs(x)-.025)/.975,0,1),1.12)
 }
 const pedalGroup=['throttle','brake']
 const steerGroup=['right','left']
@@ -51,9 +52,14 @@ export class TouchDeck{
       const button=node.parentElement.querySelector('[data-hold="'+name+'"]')
       return {button,bounds:button.getBoundingClientRect()}
     })
-    node.setPointerCapture(e.pointerId)
+    try{node.setPointerCapture(e.pointerId)}catch{}
     const bounds=node.getBoundingClientRect()
-    const control={type,node,bounds,lane,level:1,y0:e.clientY}
+    let origin=0
+    if(type==='steer'){
+      const raw=(e.clientX-bounds.left)*2/Math.max(1,bounds.width)-1
+      origin=Math.abs(raw)<=.28?raw:0
+    }
+    const control={type,node,bounds,lane,level:1,y0:e.clientY,origin}
     this.active.set(e.pointerId,control)
     press(node,true)
     this.move(e)
@@ -63,10 +69,17 @@ export class TouchDeck{
     if(!c)return
     if(c.type==='steer'){
       const {width,left}=c.bounds
-      const x=(e.clientX-left)*2/Math.max(1,width)-1
+      const raw=(e.clientX-left)*2/Math.max(1,width)-1
+      let x=raw
+      if(c.origin){
+        const shifted=raw-c.origin
+        const span=shifted>=0?Math.max(.45,1-c.origin):Math.max(.45,1+c.origin)
+        x=shifted/span
+      }
       c.level=steeringAt(x,this.prefs.reach)
-      c.node.style.setProperty('--shift',Math.round(clamp(x,-.71,.71)*width*.5)+'px')
-      c.node.style.setProperty('--twist',(c.level*85).toFixed(1)+'deg')
+      c.node.style.setProperty('--shift',(clamp(x,-.74,.74)*width*.48).toFixed(2)+'px')
+      c.node.style.setProperty('--twist',(c.level*115).toFixed(1)+'deg')
+      c.node.style.setProperty('--steer',c.level.toFixed(3))
       return
     }
     if(!c.lane)return
@@ -92,6 +105,7 @@ export class TouchDeck{
     if(node.dataset.hold==='steer'){
       node.style.removeProperty('--shift')
       node.style.removeProperty('--twist')
+      node.style.removeProperty('--steer')
     }else if(pedalGroup.includes(node.dataset.hold))node.style.removeProperty('--travel')
   }
   end(id){
@@ -107,9 +121,9 @@ export class TouchDeck{
   read(v){
     let left=0,right=0
     for(const c of this.active.values()){
-      if(c.type==='steer')v.turn=c.level
-      else if(c.type==='left')left=1
-      else if(c.type==='right')right=1
+      if(c.type==='steer'){v.turn=c.level;v.analog=true;v.touch=true}
+      else if(c.type==='left'){left=1;v.touch=true}
+      else if(c.type==='right'){right=1;v.touch=true}
       else if(c.type in v)v[c.type]=Math.max(v[c.type],c.level)
     }
     v.turn+=right-left

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {boscoData} from './bosco.js'
+import {boscoData,neutralBosco} from './bosco.js'
 import {handheld,SurfaceImages} from './surface-images.js'
 import {prepareCoachView,beginCoachView} from './coach-lod.js'
 import {collectLamps} from './lamp-field.js'
@@ -179,17 +179,20 @@ export class Renderer {
     this.cubeCam.layers.enable(1)
     this.cubeCam.layers.enable(3)
     const loadInterior=wantCockpit||eager
+    const loadBoscoNow=eager
     let count=0
-    const total=mapNames.length+17+(loadInterior?1:0)
+    const total=mapNames.length+16+(loadBoscoNow?1:0)+(loadInterior?1:0)
     const notify=()=>this.report?.(++count/total)
     const track=p=>Promise.resolve(p).then(v=>{notify();return v})
     const habitatP=habitatData()
-    const [maps,data,habitat,lite,loam,windTable,bridges,basin,ivy,sprigs,timing,understory,relief,strata,bankBeds,crinale,lampGlass,coast,cockpit]=await Promise.all([
+    this._boscoLoaded=loadBoscoNow
+    if(!loadBoscoNow)this.u.bosco.value=neutralBosco()
+    const [maps,data,habitat,lite,,windTable,bridges,basin,ivy,sprigs,timing,understory,relief,strata,bankBeds,crinale,lampGlass,coast,cockpit]=await Promise.all([
       fetchMaps(mapNames,notify,images).then(m=>{for(const k in m)this.u[k].value=m[k].value;return m}),
       track(vehicleData(0)),
       habitatP,
       track(fetchFleet(vehicleData)),
-      track(boscoData()).then(t=>{this.u.bosco.value=t;return t}),
+      loadBoscoNow?track(boscoData()).then(t=>{this.u.bosco.value=t;return t}):Promise.resolve(null),
       track(ondaData()).then(t=>{this.u.onda.value=t;return t}),
       track(loadBridges(this.u,images)),
       track(loadBasin(this.u)),
@@ -308,8 +311,26 @@ export class Renderer {
     this._streaming=true
     const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
     ;(async()=>{
+      if(!this._boscoLoaded){
+        await pause(120)
+        try{
+          const old=this.u.bosco.value
+          const tex=await boscoData()
+          this.u.bosco.value=tex
+          this._boscoLoaded=true
+          if(this.r?.initTexture&&!this.r.getContext().isContextLost())this.r.initTexture(tex)
+          old?.dispose?.()
+          this.force=true
+          onReady?.('bosco',tex,false)
+        }catch(err){console.warn('Deferred bosco failed:',err)}
+      }
       await pause(1000)
-      if(this.handheld)await warmCrash(this)
+      if(this.handheld){
+        const extra=[this.trails?.mesh,this.leaves?.mesh,this.precipitation?.mesh]
+        if(this.materials?.stream)extra.push(new T.Mesh(this.sky.geometry,this.materials.stream))
+        await warmRoot(this,extra.filter(Boolean))
+        await warmCrash(this)
+      }
       for(const name of deferredOrder){
         if(!this._deferred.has(name)){
           await this.ensureLandmark(name,onReady)

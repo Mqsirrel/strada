@@ -4,6 +4,7 @@ import {Drive,TICK} from '../src/drive.js'
 import {sampleRide} from '../src/ride.js'
 import {setup} from '../src/chassis.js'
 import {tyreMessage} from '../src/casing.js'
+import {setLang} from '../src/i18n.js'
 import {mechanicalDamage,barrierContact} from '../src/contact.js'
 import {AcousticCues} from '../src/sonic-cues.js'
 
@@ -37,7 +38,9 @@ test('All 12 corners burst independently. No duplicate event, lost casing memory
     assert.ok(wheel.drag>other.drag+3)
     assert.ok(wheel.fold>.02)
     assert.ok(s.ride.pull*wheel.x>0)
+    setLang(1)
     assert.ok(tyreMessage(s).includes('burst'))
+    setLang(0)
     s.recover()
     assert.equal(s.ride.burstMask,0)
     assert.equal(tyreMessage(s),'')
@@ -54,7 +57,9 @@ test('A flat loses pressure before rolling fatigue ruptures it. Parking interrup
   cut(2,8.7)
   const w=s.ride.wheels[2]
   for(let i=0;i<85;i++)sample()
+  setLang(1)
   assert.equal(tyreMessage(s),'Rear left losing pressure')
+  setLang(0)
   const wear=w.fatigue
   s.vel=0
   for(let i=0;i<1600;i++)sample()
@@ -83,7 +88,10 @@ test('Tread heat needs sustained sliding work and cools between slides',()=>{
   assert.equal(events.length,2)
   assert.equal(events[0].cause,'lock')
   assert.equal(s.ride.burstMask,12)
+  setLang(1)
   assert.equal(tyreMessage(s),'2 tyres burst')
+  setLang(0)
+  assert.equal(tyreMessage(s),'انفجار إطارين')
 })
 test('One-sided steel abrasion has no effect on the far side or during a slide entirely on asphalt',()=>{
   const {s,sample,events}=driver()

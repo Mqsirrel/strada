@@ -43,8 +43,10 @@ export async function buildPacks(root){
   const manifest={files,groups}
   const markup=[
     '<script type="application/json" id="strada-packs">'+JSON.stringify(manifest)+'</script>',
-    ...[...hints,'models/bridges.bin','models/lago.bin'].map(name=>
-      '<link rel="preload" href="./'+name+'" as="fetch" crossorigin="anonymous" fetchpriority="low">')
+    ...[...hints,'models/bridges.bin','models/lago.bin'].map(name=>{
+      const high=name.startsWith('models/set-start-')||name==='models/lago.bin'
+      return '<link rel="preload" href="./'+name+'" as="fetch" crossorigin="anonymous"'+(high?' fetchpriority="high"':'')+'>'
+    })
   ]
   console.log('Geometry',Object.keys(files).length,'files in',groups.length,'bundles.',total,'to',transfers,'bytes')
   return {manifest,content,markup}

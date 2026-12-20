@@ -4,17 +4,19 @@ import {scanCode} from './invite-qr.js'
 import {sections,stageAt,STAGE,LENGTH,clamp} from './route.js'
 import {lineup} from './motor.js'
 import {icon} from './icons.js'
+import {t,sectionName} from './i18n.js'
 
 const hostStore='strada-host-v1',roomStore='strada-drive-v1'
 const $=id=>document.getElementById(id)
-const errors={
-  request:'Check the invitation code and try again.',
-  network:'Could not reach the lobby. Check your connection and try again.',
-  offline:'The private server is unavailable on this version.',
-  busy:'A drive is already open. Replacing it disconnects both drivers.',
-  away:'The second driver went offline. Wait for them or make a new invite.',
-  closed:'This invitation is closed, full or expired. Ask the host for a new one.'
+const errorKeys={
+  request:'duoErrRequest',
+  network:'duoErrNetwork',
+  offline:'duoErrOffline',
+  busy:'duoErrBusy',
+  away:'duoErrAway',
+  closed:'duoErrClosed'
 }
+const errText=code=>t(errorKeys[code]||'duoErrNetwork')
 function remember(area,name,value){
   try{
     if(value===undefined)return window[area].getItem(name)
@@ -25,7 +27,7 @@ function remember(area,name,value){
 const row=(action,label,art,primary=false)=>'<button data-action="duo-'+action+'" class="row duplex'+(primary?' entry':'')+'">'+
   icon(art)+'<span>'+label+'</span></button>'
 function pairCode(code){return '<strong class="pairCode">'+code.slice(0,2)+' '+code.slice(2)+'</strong>'}
-const offline='Open the online version of Strada to join a private drive.'
+const offline=()=>t('duoOffline')
 export class Duo{
   constructor(app,staging=false){
     this.app=app
@@ -88,11 +90,11 @@ export class Duo{
   }
   async connect(op,replace=false){
     if(this.busy||this.link)return
-    if(!this.online){this.notice=offline;this.refresh();return}
+    if(!this.online){this.notice=offline();this.refresh();return}
     const join=op==='join'
     if(join){
       this.code=normalizeCode($('driveCode')?.value||'')
-      if(!this.code){this.notice='Enter the 12 characters from the host.';this.refresh(true);$('driveCode')?.focus();return}
+      if(!this.code){this.notice=t('duoNeedCode');this.refresh(true);$('driveCode')?.focus();return}
     }
     this.busy=true
     this.showUrl=false
@@ -119,7 +121,7 @@ export class Duo{
       this.link=null
       this.replace=e.message==='busy'
       if(op==='resume'&&e.message==='closed')this.forgetDrive()
-      this.notice=op==='create'&&e.message==='closed'?'This device needs a valid host pass.':errors[e.message]||errors.network
+      this.notice=op==='create'&&e.message==='closed'?t('duoNeedPass'):errText(e.message)
     }finally{
       if(!this.link||this.link===l){this.busy=false;this.refresh(true)}
     }
@@ -154,12 +156,12 @@ export class Duo{
     s.pair.suspended=!!a.menu.page||document.hidden
     const delay=this.startDelay
     const awaiting=!s.pair.target&&delay> -1700
-    const value=delay>0?delay>3030?'Ready':String(Math.ceil(delay/1000)):awaiting?'Connecting':delay> -850?'Go':''
+    const value=delay>0?delay>3030?t('duoReady'):String(Math.ceil(delay/1000)):awaiting?t('duoConnecting'):delay> -850?t('duoGo'):''
     const flag=$('duoCount')
     if(flag){
       if(flag.textContent!==value){
         flag.textContent=value
-        if(value&&value!=='Connecting')a.audio.cue(value==='Go'?'confirm':'tap')
+        if(value&&value!==t('duoConnecting'))a.audio.cue(value===t('duoGo')?'confirm':'tap')
       }
       flag.hidden=!value
     }
@@ -179,11 +181,11 @@ export class Duo{
     const d=Math.round((t.d-s.d)*(a.prefs.imperial?3.28084:1))
     const gap=Math.abs(d)
     const distance=gap>(a.prefs.imperial?1100:900)?
-      (gap/(a.prefs.imperial?5280:1000)).toFixed(1)+(a.prefs.imperial?' mi':' km'):gap+(a.prefs.imperial?' ft':' m')
+      (gap/(a.prefs.imperial?5280:1000)).toFixed(1)+' '+t(a.prefs.imperial?'unitMi':'unitKm'):gap+' '+t(a.prefs.imperial?'unitFt':'unitM')
     const stale=performance.now()-l.lastFrame>2600
-    const msg=stale||!t.active?(this.locked?'Joining':'Reconnecting'):
-      t.finished?'At the finish':t.paused?'Paused':t.wrecked?'Recovering':
-      gap<3?'Alongside':distance+(d>0?' ahead':' behind')
+    const msg=stale||!t.active?t(this.locked?'duoJoining':'duoReconnecting'):
+      t.finished?t('duoAtFinish'):t.paused?t('duoPaused'):t.wrecked?t('duoRecovering'):
+      gap<3?t('duoAlongside'):distance+t(d>0?'duoAhead':'duoBehind')
     return (l.host?'P2':'P1')+'  ·  '+msg
   }
   forgetDrive(){
@@ -202,9 +204,9 @@ export class Duo{
     this.forgetDrive()
     if(s.pair){
       a.restart(Math.min(location,LENGTH-7),'drive')
-      a.hud.toast(reason==='network'?'Connection lost. Back in solo.':'Private drive ended',3.2)
+      a.hud.toast(t(reason==='network'?'duoLost':'duoEnded'),3.2)
     }else if(reason){
-      this.notice=errors[reason]||errors.closed
+      this.notice=errText(reason)
       this.refresh(true)
     }
   }
@@ -232,7 +234,7 @@ export class Duo{
     s.l=t.l>=0?-1.73:1.73
     if(peer.life===life)peer.resetCar()
     this.locked=false
-    a.hud.toast('Back together',1.8)
+    a.hud.toast(t('duoBackTogether'),1.8)
     l.wake()
   }
   async act(name,step){
@@ -246,22 +248,22 @@ export class Duo{
     if(name==='join'){await this.connect('join');return}
     if(name==='admit'&&l?.pin&&l.host){
       this.busy=true;this.notice=''
-      try{await l.admit()}catch(e){this.notice=errors[e.message]||errors.network}
+      try{await l.admit()}catch(e){this.notice=errText(e.message)}
       this.busy=false;this.refresh(true);return
     }
     if(name==='copy'&&this.waiting){
       const url=this.invitation
       try{
         await navigator.clipboard.writeText(url)
-        this.notice='Invite link copied'
+        this.notice=t('duoCopied')
       }catch{
         this.showUrl=true
-        this.notice='Select the invitation link to copy it.'
+        this.notice=t('duoSelectCopy')
       }
       this.refresh(true);$('inviteUrl')?.select();return
     }
     if(name==='share'&&this.waiting){
-      try{await navigator.share({title:'Strada · Private drive',url:this.invitation})}
+      try{await navigator.share({title:t('duoShareTitle'),url:this.invitation})}
       catch(e){if(e.name!=='AbortError')return this.act('copy')}
       return
     }
@@ -271,14 +273,14 @@ export class Duo{
       this.busy=true
       if($('driveCode'))this.code=normalizeCode($('driveCode').value)
       this.refresh(true)
-      try{await a.select((a.state.carId+step+3)%3)}catch{this.notice='Car unavailable. Try again.'}
+      try{await a.select((a.state.carId+step+3)%3)}catch{this.notice=t('duoCarUnavail')}
       finally{this.busy=false}
     }
     if(name==='remember'){
       remember('localStorage',hostStore,this.saved?null:this.host)
       this.saved=remember('localStorage',hostStore)===this.host
     }
-    if(name==='forget'&&!this.confirmForget){this.confirmForget=true;this.notice='You’ll need the original host pass to create another invitation.';this.refresh(true);return}
+    if(name==='forget'&&!this.confirmForget){this.confirmForget=true;this.notice=t('duoForgetWarn');this.refresh(true);return}
     this.confirmForget=false
     if(name==='forget'){
       remember('localStorage',hostStore,null);remember('sessionStorage',hostStore,null)
@@ -293,38 +295,38 @@ export class Duo{
   markup(adjust){
     const l=this.link
     let body=''
-    const car=adjust('duo-car','My car',lineup[this.app.state.carId].name,'car')
-    if(!this.online)return '<div class="stack"><p class="driveNote">'+offline+'</p></div>'
+    const car=adjust('duo-car',t('duoMyCar'),lineup[this.app.state.carId].name,'car')
+    if(!this.online)return '<div class="stack"><p class="driveNote">'+offline()+'</p></div>'
     if(this.busy){
-      body='<p class="driveNote" role="status">Preparing the drive…</p>'
+      body='<p class="driveNote" role="status">'+t('duoPreparing')+'</p>'
     }else if(l?.linked){
       const pin=l.pin
-      const location=sections[l.setup.sector].name
+      const location=sectionName(l.setup.sector)
       if(pin){
-        body='<p class="driveLead">'+(l.host?'Check both screens':'Waiting for the host')+'</p>'+
-          '<div class="verifyDrive">'+pairCode(pin)+'<p class="driveNote">'+(l.host?'Start only if the other driver sees these digits.':'Show these digits to the host to confirm your place.')+'</p></div>'+
-          (l.host?row('admit','Start together','resume',true):'')+
-          '<p class="driveNote">'+location+' · Two drivers</p>'
+        body='<p class="driveLead">'+t(l.host?'duoCheckScreens':'duoWaitHost')+'</p>'+
+          '<div class="verifyDrive">'+pairCode(pin)+'<p class="driveNote">'+t(l.host?'duoHostConfirm':'duoGuestConfirm')+'</p></div>'+
+          (l.host?row('admit',t('duoStartTogether'),'resume',true):'')+
+          '<p class="driveNote">'+location+' · '+t('duoTwoDrivers')+'</p>'
       }else if(l.host){
-        body='<div class="inviteBlock">'+scanCode(this.invitation)+'<div><span class="driveTag">Invitation code</span>'+
-          '<strong class="roomCode">'+roomText(l.code)+'</strong><p class="driveNote">'+location+' · <span id="expiry"></span> left</p></div></div>'+
-          row('copy','Copy invite link','duoCopy',true)+(navigator.share?row('share','Share invitation','duoShare'):'')+
-          (this.showUrl?'<input id="inviteUrl" readonly aria-label="Invitation link">':'')
+        body='<div class="inviteBlock">'+scanCode(this.invitation)+'<div><span class="driveTag">'+t('duoInviteCode')+'</span>'+
+          '<strong class="roomCode">'+roomText(l.code)+'</strong><p class="driveNote">'+location+' · <span id="expiry"></span> '+t('duoLeft')+'</p></div></div>'+
+          row('copy',t('duoCopyLink'),'duoCopy',true)+(navigator.share?row('share',t('duoShareInvite'),'duoShare'):'')+
+          (this.showUrl?'<input id="inviteUrl" readonly aria-label="'+t('duoInviteUrlAria')+'">':'')
       }
-      if(l.failures)body+='<p class="driveNote">Reconnecting…</p>'
-      body+=row('cancel',l.host?'Cancel invitation':'Leave lobby','close')
+      if(l.failures)body+='<p class="driveNote">'+t('duoReconnecting')+'…</p>'
+      body+=row('cancel',t(l.host?'duoCancelInvite':'duoLeaveLobby'),'close')
     }else if(this.joinForm){
-      body='<label for="driveCode" class="driveTag">Invitation code</label>'+
+      body='<label for="driveCode" class="driveTag">'+t('duoInviteCode')+'</label>'+
         '<input id="driveCode" placeholder="XXXX XXXX XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="160" enterkeyhint="go" value="'+normalizeCode(this.code)+'">'+
-        row('join','Request to join','duo',true)+car+
-        (this.host?row('switch','Host instead','duoKey'):'')+
-        '<p class="driveNote">Enter a code or open an invite link. You’ll see four matching digits before either car joins the road.</p>'
+        row('join',t('duoJoinBtn'),'duo',true)+car+
+        (this.host?row('switch',t('duoHostInstead'),'duoKey'):'')+
+        '<p class="driveNote">'+t('duoJoinHelp')+'</p>'
     }else{
-      body=(this.replace?row('replace','Replace open drive','restart',true):row('create','Create invitation','duo',true))+
-        adjust('duo-sector','Start',sections[this.sector].name,'pin')+car+
-        row('remember',this.saved?'Saved on this device':'Remember this device',this.saved?'check':'duoKey')+
-        '<div class="extraDuo">'+row('switch','Join with code','duoCopy')+row('forget',this.confirmForget?'Forget now':'Forget host pass','close')+'</div>'+
-        '<p class="driveNote">Two cars on a private road. Both see your weather and lighting.</p>'
+      body=(this.replace?row('replace',t('duoReplace'),'restart',true):row('create',t('duoCreate'),'duo',true))+
+        adjust('duo-sector',t('duoStart'),sectionName(this.sector),'pin')+car+
+        row('remember',t(this.saved?'duoSavedDevice':'duoRemember'),this.saved?'check':'duoKey')+
+        '<div class="extraDuo">'+row('switch',t('duoJoinCode'),'duoCopy')+row('forget',t(this.confirmForget?'duoForgetNow':'duoForgetPass'),'close')+'</div>'+
+        '<p class="driveNote">'+t('duoHostHelp')+'</p>'
     }
     if(this.notice)body='<p class="driveMessage" role="status">'+this.notice+'</p>'+body
     return '<div class="stack lobbyBody">'+body+'</div>'

@@ -1,5 +1,6 @@
 import {LENGTH,clamp,mix} from './route.js'
 import {binary} from './asset.js'
+import {t} from './i18n.js'
 
 // One personal best across all three cars. A 13 minute drive takes roughly
 // 150 KiB before base64 encoding. Long runs compact in place, keeping a hard
@@ -177,7 +178,7 @@ export class Trial{
     if(!line){s.rival=null;return}
     const o=s.rival??={}
     line.sample(s.timing,o)
-    o.label=line===this.best?'PB':'Pace'
+    o.label=t(line===this.best?'ghostBest':'ghostPace')
     o.delta=s.timing-line.split(s.d)
     o.target=line.duration
   }

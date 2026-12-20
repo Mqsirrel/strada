@@ -68,6 +68,7 @@ function fakeGame(){
 function app(){
   saved.clear()
   const a=new Strada()
+  a.prefs.lang=1
   a.ready=true
   a.game=fakeGame()
   a.workTimer=new WorkTimer({getExtension:()=>null})
@@ -325,6 +326,7 @@ test('Saved drives resume at rest without overriding the car, time trials or a n
   s.hitTimer=0;s.wrecked=true;a.journey.checkpoint(s,true)
   assert.equal(a.journey.saved,4512)
   const b=new Strada()
+  b.prefs.lang=1
   b.ready=true;b.game=fakeGame();b.applyPrefs();b.menu.close()
   assert.equal(b.journey.option(b.state),4512)
   await b.select(1)

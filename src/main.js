@@ -19,6 +19,7 @@ import {HUD} from './hud.js'
 import {Menu} from './menu.js'
 import {Duo} from './duo.js'
 import {AudioDirector} from './audio.js'
+import {t,setLang,savedLang} from './i18n.js'
 
 const params=new URLSearchParams(location.search)
 const staging=params.get('test')==='1'
@@ -27,7 +28,7 @@ const loader=document.getElementById('load')
 const saveKey='strada-passo-sera-1'
 function settings(){
   const p={
-    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:0,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+    lang:0,sky:0,weather:0,layout:0,difficulty:0,camera:0,car:0,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
     steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,
     muted:false,rival:0,sfx:.8,fps:false,best:0,paints:lineup.map(c=>c.tint),designs:lineup.map(()=>designFor())
   }
@@ -35,7 +36,7 @@ function settings(){
   let data
   try{data=JSON.parse(localStorage.getItem(saveKey))}catch{}
   if(!data)return p
-  const caps={steering:1,reach:2,controlSize:2,contrast:2,layout:1,difficulty:1,sky:2,weather:3,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2}
+  const caps={lang:1,steering:1,reach:2,controlSize:2,contrast:2,layout:1,difficulty:1,sky:2,weather:3,car:lineup.length-1,assist:1,gearbox:1,camera:4,quality:profiles.length-1,frameLimit:2,rival:2}
   for(const key in p){
     const value=data[key]
     if(typeof value==='boolean'&&typeof p[key]==='boolean')p[key]=value
@@ -52,12 +53,27 @@ function fatal(e){
   console.error(e)
   loader.hidden=false;loader.className='error'
   document.getElementById('loadMessage').textContent=/webgl|context/i.test(e?.message)?
-    'WebGL 2 is unavailable. Enable graphics acceleration in your browser and refresh this page.':
-    'The game could not load. '+(e?.message||'Please check the game files and refresh.')
+    t('errWebgl'):
+    t('errLoad',{msg:e?.message||t('errRefresh')})
+}
+function syncLoaderText(){
+  const route=document.querySelector('#load .routeName')
+  if(route)route.textContent=t('routeTitle')
+  const plateName=document.getElementById('plateName')
+  const platePlace=document.getElementById('platePlace')
+  if(plateName&&plateName.dataset.raw)plateName.textContent=plateName.dataset.raw
+  const canvas=document.getElementById('world')
+  if(canvas)canvas.setAttribute('aria-label',t('canvasLabel'))
+  const board=document.querySelector('#load .boarding')
+  if(board){
+    board.setAttribute('aria-label',t('boardAria'))
+    board.innerHTML='<span><kbd>W</kbd> '+t('boardDrive')+'</span><span><kbd>A</kbd><kbd>D</kbd> '+t('boardSteer')+'</span><span><kbd>S</kbd> '+t('boardBrake')+'</span><span><kbd>C</kbd> '+t('boardCamera')+'</span><span><kbd>Esc</kbd> '+t('boardMenu')+'</span>'
+  }
 }
 export class Strada {
   constructor(){
     this.prefs=settings()
+    setLang(this.prefs.lang)
     this.pacer=new FramePacer()
     this.hud=new HUD(name=>this.action(name))
     this.state=new Drive((type,data)=>this.event(type,data))
@@ -81,8 +97,8 @@ export class Strada {
   }
   async prepare(){
     const report=loaderProgress(loader,document.getElementById('loadMessage'),!!window.__stradaFiles)
-    report(0,'Opening the route')
-    const game=this.game=new Renderer(canvas,v=>report(.54*v,v<.49?'Loading the landscape':'Preparing the road'))
+    report(0,t('openingRoute'))
+    const game=this.game=new Renderer(canvas,v=>report(.54*v,t(v<.49?'loadingLandscape':'preparingRoad')))
     await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()},{eager:staging,cockpit:staging||this.prefs.camera===4}),this.trial.prepare(this.prefs.best,staging)])
     this.hud.chart.attach(game)
     this.workTimer=new WorkTimer(game.r.getContext())
@@ -93,13 +109,13 @@ export class Strada {
     this.applyPrefs()
     this.state.reset()
     this.journey.begin(this.state)
-    report(.55,'Preparing the light')
-    await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,stage),this.prefs.camera===4)])
-    report(.97,'Ready at Lago di Sera')
+    report(.55,t('preparingLight'))
+    await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,t('preparingLight')),this.prefs.camera===4)])
+    report(.97,t('readyAt'))
     game.draw(this.state,0,null,true)
     this.samples=1;this.dirty=false
     this.hud.update(this.state,performance.now(),0)
-    report(1,'Ready at Lago di Sera')
+    report(1,t('readyAt'))
     this.hud.root.hidden=staging&&!params.has('hud')
     if(staging)loader.hidden=true
     else{
@@ -143,7 +159,7 @@ export class Strada {
       this.audio.sleep(true)
       if(!this.menu.page)this.menu.show('pause')
       loader.hidden=false;loader.className='error'
-      document.getElementById('loadMessage').textContent='Graphics paused. Waiting for the browser to restore WebGL.'
+      document.getElementById('loadMessage').textContent=t('errContextLost')
     })
     canvas.addEventListener('webglcontextrestored',()=>{
       game.force=true
@@ -241,6 +257,9 @@ export class Strada {
   }
   applyPrefs(){
     const p=this.prefs,g=this.game,s=this.state
+    setLang(p.lang)
+    const canvasEl=g?.canvas
+    if(canvasEl?.setAttribute)canvasEl.setAttribute('aria-label',t('canvasLabel'))
     const light=s.pair&&this.duo.setup||p
     const style=['journey','afternoon','sunset'][light.sky]
     if(g.rig.style!==style||g.rig.weather!==light.weather)g.force=true
@@ -270,7 +289,7 @@ export class Strada {
     try{
       if(document.fullscreenElement)await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
-    }catch{this.hud.toast('Fullscreen is unavailable in this browser')}
+    }catch{this.hud.toast(t('fullscreenUnavailable'))}
     this.invalidate()
   }
   async photo(){
@@ -282,7 +301,7 @@ export class Strada {
     const name=sections[Math.min(5,s.sector)].name
     const pixels=matchMedia('(pointer:coarse)').matches?2073600:3686400
     this.saving=true
-    if(button){button.disabled=true;button.textContent='Exposing…'}
+    if(button){button.disabled=true;button.textContent=t('exposing')}
     try{
       g.resize(pixels)
       g.draw(s,s.time,{...orbit},true)
@@ -301,7 +320,7 @@ export class Strada {
       setTimeout(()=>URL.revokeObjectURL(a.href),3000)
     }catch(error){
       console.warn('Photo unavailable',error)
-      this.hud.toast('Could not save this photo')
+      this.hud.toast(t('photoFailed'))
     }finally{
       if(button){button.disabled=false;button.innerHTML=label}
       this.saving=false
@@ -330,8 +349,8 @@ export class Strada {
     if(name==='recover')s.recover()
     if(name==='upshift'||name==='downshift')s.paddle(name==='upshift'?1:-1)
     if(name==='pilot'){
-      if(s.competing)this.hud.toast('Cruise is off during races')
-      else if(s.racing)this.hud.toast('Cruise is off during time trials')
+      if(s.competing)this.hud.toast(t('cruiseOffRace'))
+      else if(s.racing)this.hud.toast(t('cruiseOffTrial'))
       else s.toggleCruise()
     }
     if(name==='camera'){
@@ -352,7 +371,7 @@ export class Strada {
       this.input.feedback.impact(data)
       g.crashes.impact(data)
       g.cockpit.impact?.(data)
-      if(data.penalty>0)hud.toast('Impact   +'+data.penalty+' s',1.45)
+      if(data.penalty>0)hud.toast(t('impactPenalty',{n:data.penalty}),1.45)
     }
     if(type==='recover'){
       this.input.feedback.stop()
@@ -361,9 +380,9 @@ export class Strada {
       g.leaves.reset()
       g.cockpit.repair?.()
       g.force=true
-      hud.toast(data?.penalty?'Car repaired   +'+data.penalty+' s':'Car repaired',1.55)
+      hud.toast(data?.penalty?t('repairedPenalty',{n:data.penalty}):t('repaired'),1.55)
     }
-    if(type==='shiftLimit')hud.toast('Too fast for that gear',1.18)
+    if(type==='shiftLimit')hud.toast(t('tooFastGear'),1.18)
     if(type==='pilot')this.audio.cue(data?'confirm':'back')
     if(type==='split')hud.toast(this.sectors.notice(s,this.trial,this.prefs.rival),3)
     if(type==='finish'){
@@ -466,6 +485,8 @@ export class Strada {
 }
 
 async function start(){
+  setLang(staging?0:savedLang(saveKey))
+  syncLoaderText()
   const release=showPlates(loader)
   try{const app=new Strada();await app.prepare()}finally{release()}
 }

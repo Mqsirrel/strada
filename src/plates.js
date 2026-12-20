@@ -1,6 +1,7 @@
 // The owner's Photo mode captures. Keep two decoded frames, never a pile of
 // full-screen textures. The game starts the instant WebGL is ready.
 import {asset} from './asset.js'
+import {plateText} from './i18n.js'
 export const plates=[
   [2,'Starting grid','Lago di Sera',.47],
   [8,'Verona Falco R','Passo delle Aquile',.73],
@@ -44,10 +45,11 @@ export function showPlates(loader){
     frames[front].classList.remove('visible')
     front=1-front
     if(!reduced)note.animate?.([{opacity:0},{opacity:1}],{duration:540,easing:'ease-out'})
-    car.textContent=name;place.textContent=region
+    car.textContent=plateText(name);place.textContent=plateText(region)
     index=(index+1)%plates.length
     queue(reduced?6300:4380)
   }
+  car.textContent=plateText(plates[0][1]);place.textContent=plateText(plates[0][2])
   if(index===0){
     remember()
     index=1

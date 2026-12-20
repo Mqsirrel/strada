@@ -1,6 +1,6 @@
 /* Each control has a gloved-thumb sized hit area. Its drawn face is
    smaller so that the road stays visible between the controls. */
-#touch{display:none}
+#touch{display:none;direction:ltr}
 #partner{font-size:max(.67em,13px);line-height:1.55;font-weight:500;letter-spacing:.028em;color:#9cf4eb;margin-top:.28em}
 #duoCount{position:absolute;left:50%;top:29%;font-weight:680;letter-spacing:-.04em;font-style:italic;transform:translate(-50%,-50%);line-height:1;color:#ffcf60;font-size:clamp(2rem,7.25vmin,6rem);text-shadow:0 3px 25px #0e0e0ecc}
 @media (pointer:coarse){
@@ -20,7 +20,7 @@
   #hud[data-size="2"]{--u:clamp(52px,min(8.7vw,17.35vh),93px)}
   #hud[data-contrast="0"]{--opacity:.62}
   #hud[data-contrast="2"]{--opacity:1}
-  #hud #touch{display:block;color:#fffcf2;isolation:isolate}
+  #hud #touch{display:block;color:#fffcf2;isolation:isolate;direction:ltr}
   #touch>div{display:flex;position:absolute;align-items:flex-end;bottom:var(--safeB);gap:clamp(5px,.9vw,13px);line-height:1}
   #touch .touchSteer{left:var(--safeL)}
   #touch .touchDrive{right:var(--safeR)}
@@ -37,17 +37,19 @@
   #touch button[data-hold="left"],#touch button[data-hold="right"]{display:none;height:calc(var(--u)*1.23);width:calc(var(--u)*1.13)}
   .steerButtons #touch button[data-hold="left"],.steerButtons #touch button[data-hold="right"]{display:grid}
   .steerButtons #touch .handSlide{display:none}
-  #touch .handSlide{width:calc(var(--u)*2.91);height:calc(var(--u)*1.23);border-radius:calc(var(--u)*.67);position:relative;
+  #touch .handSlide{width:calc(var(--u)*3.1);height:calc(var(--u)*1.23);border-radius:calc(var(--u)*.67);position:relative;
     background:radial-gradient(ellipse at 50% 20%,#2e373aaa,#0c131ac9 70%);scale:1}
   #touch .handSlide.pressed{scale:1;background:#0a1119c4;box-shadow:inset 0 0 0 1.5px #faf2db99}
   #touch .handSlide>svg{position:absolute;width:calc(var(--u)*.37);height:calc(var(--u)*.37);stroke-width:2.1;opacity:.92}
-  #touch .handSlide>svg:first-of-type{left:8%}
-  #touch .handSlide>svg:last-of-type{right:8%}
-  .handSlide .meter{width:52%;height:2px;background:#d3d5d745;border-radius:1px}
-  .handSlide .meter i{position:absolute;height:11%;width:2px;left:calc(50% - 1px);background:#ffd878;top:3%;border-radius:2px}
-  #touch .slideGrip{display:grid;place-items:center;position:absolute;z-index:1;aspect-ratio:1;width:calc(var(--u)*.94);
+  #touch .handSlide>svg:first-of-type{left:7%}
+  #touch .handSlide>svg:last-of-type{right:7%}
+  .handSlide .meter{position:relative;width:58%;height:3px;background:#d3d5d745;border-radius:2px;overflow:visible}
+  .handSlide .meter i{position:absolute;height:9px;width:2px;left:calc(50% - 1px);background:#ffd878;top:-3px;border-radius:2px}
+  .handSlide .meter:before{content:'';position:absolute;top:0;bottom:0;left:50%;width:calc(max(0,var(--steer,0)) * 50%);background:#ffcf64;border-radius:0 2px 2px 0;opacity:.9}
+  .handSlide .meter:after{content:'';position:absolute;top:0;bottom:0;right:50%;width:calc(max(0,calc(var(--steer,0) * -1)) * 50%);background:#ffcf64;border-radius:2px 0 0 2px;opacity:.9}
+  #touch .slideGrip{display:grid;place-items:center;position:absolute;z-index:1;aspect-ratio:1;width:calc(var(--u)*.96);
     background:linear-gradient(155deg,#41494dee,#1d262bfa);box-shadow:inset 0 0 0 1px #f1f3eb7a,0 2px 5px #05090b8a;
-    border-radius:50%;color:#fff;transform:translateX(var(--shift,0)) rotate(var(--twist,0deg));transition:transform .19s var(--ease),color .12s}
+    border-radius:50%;color:#fff;transform:translate3d(var(--shift,0px),0,0) rotate(var(--twist,0deg));will-change:transform;transition:transform .16s var(--ease),color .12s}
   #touch .pressed .slideGrip{transition:none;background:#ffc345;color:#201c13;box-shadow:0 1px 5px #05090b6e}
   #touch .slideGrip svg{height:61%;width:61%;stroke-width:1.8}
   #touch button[data-hold="hand"]{align-self:flex-end;height:max(44px,calc(var(--u)*.83));width:max(44px,calc(var(--u)*.83));border-radius:50%}
@@ -105,7 +107,7 @@
 @media(pointer:coarse) and (max-width:358px){
   #hud:is([data-size]){--u:43px;--type:13px;--foot:10px}
   #touch button.pedal{width:46px}
-  #touch .handSlide{width:119px}
+  #touch .handSlide{width:136px}
   #hud .quick button{width:35px}
   #hud .quick{margin-right:0;padding-inline:0}
   #hud .objectiveTitle{gap:.47em}

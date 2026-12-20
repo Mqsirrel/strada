@@ -24,7 +24,7 @@ export class Input {
     this.feedback=new Feedback()
     this.readPads=true
     this.controller=false
-    this.values={turn:0,throttle:0,brake:0,hand:0,look:0,back:0}
+    this.values={turn:0,throttle:0,brake:0,hand:0,look:0,back:0,analog:false,touch:false}
     const unlock=()=>app.audio.start()
     addEventListener('keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey||!app.ready||e.target?.closest?.('input,textarea,select,[contenteditable]'))return
@@ -63,10 +63,12 @@ export class Input {
     this.keys.clear()
     this.deck.clear()
     this.values.turn=this.values.throttle=this.values.brake=this.values.hand=this.values.look=this.values.back=0
+    this.values.analog=this.values.touch=false
   }
   read(){
     const {app,values:v}=this
     v.turn=v.throttle=v.brake=v.hand=v.look=v.back=0
+    v.analog=v.touch=false
     const apply=type=>{
       if(type==='left')v.turn--
       else if(type==='right')v.turn++
@@ -100,7 +102,9 @@ export class Input {
         this.pressed[i]=active
       }
       if(!app.menu.page){
-        v.turn=deadZone(p.axes[0]||0)
+        const rawTurn=p.axes[0]||0
+        v.turn=deadZone(rawTurn)
+        if(Math.abs(rawTurn)>.098)v.analog=true
         v.brake=deadZone(val(6));v.throttle=deadZone(val(7))
         v.hand=val(0)
         v.look=deadZone(p.axes[2]||0)

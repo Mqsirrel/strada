@@ -3,9 +3,10 @@ import {tyreMessage} from './casing.js'
 import {touchLayout,setTouch} from './touch.js'
 import {Chart} from './chart.js'
 import {timeToRepair} from './incident.js'
-import {clamp,sections,stageAt,STAGE,LENGTH,finishName,timeStr} from './route.js'
+import {clamp,sections,stageAt,STAGE,LENGTH,timeStr} from './route.js'
 import {outlinedSpeed,dial,startAngle,sweep} from './instruments.js'
 import {compass} from './navigation.js'
+import {getLang,t,sectionName} from './i18n.js'
 export {dial}
 const $=id=>document.getElementById(id)
 const text=(el,v)=>{if(el.textContent!==v)el.textContent=v}
@@ -14,8 +15,8 @@ const attribute=(el,key,v)=>{if(el.getAttribute(key)!==v)el.setAttribute(key,v)}
 export function lengthLabel(m,imperial=false){
   const n=Math.max(0,m)
   const long=n*(imperial?1/1609.344:.001)
-  if(long<.1)return imperial?Math.ceil(n*3.28084)+' ft':Math.ceil(n)+' m'
-  return long.toFixed(1)+(imperial?' mi':' km')
+  if(long<.1)return imperial?Math.ceil(n*3.28084)+' '+t('unitFt'):Math.ceil(n)+' '+t('unitM')
+  return long.toFixed(1)+' '+t(imperial?'unitMi':'unitKm')
 }
 const waypoint=`<svg viewBox="0 0 24 24" fill="none" class="waypoint" aria-hidden="true">
   <path d="M12 1.65 22.35 12 12 22.35 1.65 12Z" stroke="currentColor" stroke-width="2.35"/>
@@ -36,38 +37,40 @@ function axleDiagram(mask,ruptured){
 export class HUD{
   constructor(onAction){
     const hud=this.root=$('hud')
+    this.onAction=onAction
+    this.lang=getLang()
     hud.innerHTML=`
       <div class="objective">
-        <aside id="standing" hidden><span>Position</span><div><strong id="rank">6</strong><small id="field">/ 6</small></div></aside>
+        <aside id="standing" hidden><span id="standingLabel">`+t('hudPosition')+`</span><div><strong id="rank">6</strong><small id="field">/ 6</small></div></aside>
         <div class="routeUnit">
           <div class="objectiveTitle"><span id="place"></span><span class="trackRule"><i id="progress"></i></span></div>
-          <div class="nextLeg">`+waypoint+`<span id="next"></span><span id="remain">4.0 km</span></div>
+          <div class="nextLeg">`+waypoint+`<span id="next"></span><span id="remain">4.0 `+t('unitKm')+`</span></div>
           <div id="partner" hidden></div>
           <div class="now" id="now" role="status"></div>
         </div>
       </div>
       <div class="corner">
         <aside id="timer" hidden>
-          <span id="discipline">Time trial</span><strong id="chrono">00:00.000</strong>
+          <span id="discipline">`+t('hudTimeTrial')+`</span><strong id="chrono">00:00.000</strong>
           <small id="rival"></small><small id="penalty"></small>
         </aside>
         <div class="quick">
-          <button class="tapCamera" data-hold="back" aria-label="Hold for rear view">`+icon('rear',18)+`</button>
-          <button class="tapCamera" data-do="camera" aria-label="Change camera">`+icon('view',18)+`</button>
-          <button data-do="sound" id="sound" aria-label="Toggle audio" title="Toggle audio · M"></button>
+          <button class="tapCamera" data-hold="back" id="rearBtn" aria-label="`+t('hudRearAria')+`">`+icon('rear',18)+`</button>
+          <button class="tapCamera" data-do="camera" id="camBtn" aria-label="`+t('hudCameraAria')+`">`+icon('view',18)+`</button>
+          <button data-do="sound" id="sound" aria-label="`+t('hudSoundAria')+`" title="`+t('hudSoundTitle')+`"></button>
           <i></i>
-          <button data-do="pause" aria-label="Pause" title="Pause · Escape">`+icon('pause',18)+`</button>
+          <button data-do="pause" id="pauseBtn" aria-label="`+t('hudPauseAria')+`" title="`+t('hudPauseTitle')+`">`+icon('pause',18)+`</button>
         </div>
         <div id="fps" hidden></div>
       </div>
-      <div class="navigator"><canvas id="map" width="448" height="448" aria-label="Route ahead"></canvas></div>
+      <div class="navigator"><canvas id="map" width="448" height="448" aria-label="`+t('hudRouteAhead')+`"></canvas></div>
       <div class="instruments">
         `+dial()+`
         <span id="gear">1</span>
         <span id="speed">0</span>
         <svg id="speedFace" viewBox="-78 -36 156 72" fill="none" stroke="currentColor" stroke-width="5.66" stroke-linecap="butt" stroke-linejoin="round" aria-hidden="true"></svg>
-        <span id="units">km/h</span>
-        <div class="assists"><span id="abs">ABS</span><span id="driveMode">Tour</span><span id="tcs">TCS</span></div>
+        <span id="units">`+t('unitKmh')+`</span>
+        <div class="assists"><span id="abs">ABS</span><span id="driveMode">`+t('hudTour')+`</span><span id="tcs">TCS</span></div>
       </div>
       <strong id="duoCount" hidden aria-live="polite"></strong>
       <button class="signal" id="signal" aria-live="polite" data-do="recover" hidden disabled></button>
@@ -82,10 +85,38 @@ export class HUD{
     this.mapFrame=hud.querySelector('.navigator')
     hud.querySelectorAll('button[data-do]').forEach(b=>b.onclick=()=>{onAction(b.dataset.do);b.blur()})
   }
+  refreshLabels(){
+    const sl=$('standingLabel')
+    if(sl)text(sl,t('hudPosition'))
+    const rb=$('rearBtn'),cb=$('camBtn'),sb=$('sound'),pb=$('pauseBtn'),mc=$('map')
+    if(rb)attribute(rb,'aria-label',t('hudRearAria'))
+    if(cb)attribute(cb,'aria-label',t('hudCameraAria'))
+    if(sb){attribute(sb,'aria-label',t('hudSoundAria'));attribute(sb,'title',t('hudSoundTitle'))}
+    if(pb){attribute(pb,'aria-label',t('hudPauseAria'));attribute(pb,'title',t('hudPauseTitle'))}
+    if(mc)attribute(mc,'aria-label',t('hudRouteAhead'))
+    const touch=this.root.querySelector('#touch')
+    if(touch){
+      const map={steer:'touchSlide',left:'touchLeft',right:'touchRight',throttle:'touchGas',brake:'touchBrake',hand:'touchHand'}
+      for(const [hold,key] of Object.entries(map)){
+        const el=touch.querySelector('[data-hold="'+hold+'"]')
+        if(el)attribute(el,'aria-label',t(key))
+      }
+      const dn=touch.querySelector('[data-do="downshift"]'),up=touch.querySelector('[data-do="upshift"]')
+      if(dn)attribute(dn,'aria-label',t('touchDown'))
+      if(up)attribute(up,'aria-label',t('touchUp'))
+    }
+    this.current=undefined
+    this.announce=''
+  }
   updatePrefs(p){
+    const nextLang=getLang()
+    if(this.lang!==nextLang){
+      this.lang=nextLang
+      this.refreshLabels()
+    }
     $('sound').innerHTML=icon(p.muted?'muted':'volume',20)
     $('sound').setAttribute('aria-pressed',String(!p.muted))
-    $('units').textContent=p.imperial?'mph':'km/h'
+    $('units').textContent=t(p.imperial?'unitMph':'unitKmh')
     $('fps').hidden=!p.fps
     $('paddles').hidden=!p.gearbox
     setTouch(this.root,p)
@@ -117,11 +148,11 @@ export class HUD{
     const racing=s.competing&&s.race
     if(this.current!==section||this.mode!==s.mode){
       this.current=section;this.mode=s.mode
-      text($('place'),sections[section].name)
-      text($('next'),sections[section+1]?.name||finishName)
+      text($('place'),sectionName(section))
+      text($('next'),section<sections.length-1?sectionName(section+1):t('finishName'))
       $('timer').hidden=!(s.racing||racing)
       $('standing').hidden=!racing
-      text($('discipline'),racing?'Road race':'Time trial')
+      text($('discipline'),t(racing?'hudRoadRace':'hudTimeTrial'))
       this.root.classList.toggle('inEvent',!!(racing||s.racing))
       this.nextMap=0
     }
@@ -137,7 +168,7 @@ export class HUD{
       this.nextMap=now+48
       text($('remain'),lengthLabel(dest-s.d,this.imperial))
       $('progress').style.transform='scaleX('+clamp((s.d-section*STAGE)/STAGE,.01,1)+')'
-      if(!$('fps').hidden)text($('fps'),fps>0?Math.round(fps)+' FPS':'— FPS')
+      if(!$('fps').hidden)text($('fps'),fps>0?t('hudFps',{n:Math.round(fps)}):t('hudFpsDash'))
     }
     if(racing){
       text($('chrono'),timeStr(s.timing))
@@ -145,7 +176,7 @@ export class HUD{
       text($('rank'),String(racing.place))
       text($('field'),'/ '+racing.total)
       $('rival').classList.toggle('ahead',first)
-      text($('rival'),s.started&&gap!=null?(first?'Lead  ':'Next  ')+lengthLabel(gap,this.imperial):'')
+      text($('rival'),s.started&&gap!=null?t(first?'hudLead':'hudNext')+lengthLabel(gap,this.imperial):'')
       text($('penalty'),'')
     }else if(s.racing){
       text($('chrono'),timeStr(s.timing))
@@ -153,7 +184,7 @@ export class HUD{
       const lead=delta<-.0049
       $('rival').classList.toggle('ahead',lead)
       text($('rival'),target?target.label+'   '+(s.started?(lead?'−':'+')+Math.abs(delta).toFixed(2):timeStr(target.target)):'')
-      text($('penalty'),s.penalty?'+'+s.penalty+' s':'')
+      text($('penalty'),s.penalty?'+'+s.penalty+' '+t('unitSec'):'')
     }
     if(this.redline!==s.maxRPM){
       this.redline=s.maxRPM
@@ -176,7 +207,7 @@ export class HUD{
       text($('gear'),s.gear<0?'R':manual?'M'+s.gear:String(s.gear))
       $('gear').classList.toggle('sequential',manual)
       $('gear').classList.toggle('shiftReady',manual&&s.rpm>s.maxRPM*.92)
-      text($('driveMode'),s.autopilot?'Cruise':s.assist)
+      text($('driveMode'),s.autopilot?t('hudCruise'):t(s.assist==='sport'?'hudSport':'hudTour'))
       $('tcs').classList.toggle('active',s.tcs>.14)
       $('abs').classList.toggle('active',s.abs>.14)
     }
@@ -186,12 +217,12 @@ export class HUD{
     const mechanical=!!(tyre||s.engineDamage>.27||s.tyreDamage?.some(w=>w>.38))
     const touch=this.isTouch.matches
     const repair=!!(s.wrecked||tyre||mechanical&&!this.hot)
-    const note=s.wrecked?'Recovering in '+Math.max(1,Math.ceil(timeToRepair(s)))+' s':
-      tyre||(this.hot?'Brake temperature high':mechanical?(s.engineDamage>.27?'Engine damage':'Wheel damage'):'')
+    const note=s.wrecked?t('recoveringIn',{n:Math.max(1,Math.ceil(timeToRepair(s)))}):
+      tyre||(this.hot?t('brakeHot'):mechanical?(s.engineDamage>.27?t('engineDamage'):t('wheelDamage')):'')
     let mask=s.ride?.burstMask||0
     if(note)for(let i=0;i<4;i++)if(s.tyreDamage?.[i]>.38||s.ride?.wheels[i]?.pressure<.81)mask|=1<<i
     const burst=s.ride?.burstMask||0
-    const key=note?note+','+mask+','+burst+','+touch:''
+    const key=note?note+','+mask+','+burst+','+touch+','+this.lang:''
     if(key!==this.announce){
       this.announce=key
       const el=$('signal')
@@ -200,7 +231,7 @@ export class HUD{
       if(!note){el.textContent='';el.removeAttribute('aria-label');return}
       // Only fixed HUD copy and locally computed numerical values are drawn.
       const mark=mask?axleDiagram(mask,burst):icon(this.hot&&!repair?'brake':'car',22)
-      const hint=touch?'Tap to repair':'Press R to repair'
+      const hint=t(touch?'tapToRepair':'pressToRepair')
       el.setAttribute('aria-label',note+(repair?'. '+hint:''))
       el.classList.toggle('severe',!!burst||s.wrecked)
       el.innerHTML=mark+'<span><b>'+note+'</b>'+(repair?'<small>'+hint+'</small>':'')+'</span>'

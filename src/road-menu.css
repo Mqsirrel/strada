@@ -230,3 +230,54 @@
  #overlay:is(.pause,.settings,.controls,.lobby) .panel h1{font-size:25px}
  #overlay.settings .optionHelp{display:none}
 }
+
+/* Native Arabic RTL mirroring for the pause, settings, controls, and lobby menus. */
+[dir="rtl"] #overlay:is(.pause,.settings.wide,.controls,.lobby,.duoFinish,.exitPair):not(.photo):before{
+ left:auto;right:0;
+ background:linear-gradient(270deg,#090e12fa 0,#0a1015ef calc(100% - 25vw),#0b1115cc calc(100% - 18vw),transparent);
+}
+[dir="rtl"] #overlay:is(.pause,.settings,.controls,.lobby,.duoFinish,.exitPair) .panel{
+ padding:calc(var(--space) + env(safe-area-inset-top,0px)) var(--gutter) calc(var(--space) + env(safe-area-inset-bottom,0px)) 0;
+}
+[dir="rtl"] #overlay:is(.pause,.settings,.controls,.lobby,.duoFinish,.exitPair) .panel h1{
+ transform:none;letter-spacing:0;font-weight:650;
+}
+[dir="rtl"] #overlay:is(.pause,.settings,.controls,.lobby,.duoFinish,.exitPair) .panel .row{
+ text-align:right;border-left:0;border-right:3px solid transparent;
+}
+[dir="rtl"] #overlay:is(.pause,.settings,.controls,.lobby,.duoFinish,.exitPair) .row:before{
+ left:.4em;right:1em;
+}
+[dir="rtl"] #overlay:is(.pause,.settings,.controls,.lobby,.duoFinish,.exitPair) .row:is(.selected,:focus-visible){
+ border-right-color:var(--gold);background:linear-gradient(270deg,#f5faff1d,#f5faff0e);
+}
+[dir="rtl"] #overlay:is(.pause,.lobby,.duoFinish,.exitPair) .row.selected{
+ background:#ffbe38;color:#131512;border-right-color:#ffbe38;
+}
+[dir="rtl"] #overlay:not(.photo) .hints{
+ right:auto;left:max(var(--edge),calc(10px + env(safe-area-inset-left,0px)));
+ letter-spacing:0;text-transform:none;
+}
+[dir="rtl"] #overlay.settings .panel .setList .row{padding:0 .76em 0 .25em}
+[dir="rtl"] #overlay.settings .row>span:first-child{margin-right:0;margin-left:auto}
+[dir="rtl"] #overlay.settings .switch{margin-right:0;margin-left:.72em}
+[dir="rtl"] #overlay.settings .switch:before{left:auto;right:3px}
+[dir="rtl"] #overlay.settings .row[aria-checked=true] .switch:before{right:auto;left:3px}
+[dir="rtl"] #overlay.settings .disabledReason{margin-right:0;margin-left:.85em}
+[dir="rtl"] #overlay.settings .soundLevel input{
+ background:linear-gradient(270deg,#ffc14a var(--volume),#eef1f344 var(--volume)) center/100% 4px no-repeat;
+ margin-right:0;margin-left:.5em;
+}
+[dir="rtl"] #overlay.settings .soundLevel output{text-align:left;margin-right:0;margin-left:.7em;direction:ltr;unicode-bidi:isolate}
+[dir="rtl"] #overlay.settings .row .options svg{transform:none!important}
+[dir="rtl"] #overlay .pairCode,[dir="rtl"] #overlay .roomCode,[dir="rtl"] #driveCode,[dir="rtl"] #inviteUrl{
+ direction:ltr;text-align:center;unicode-bidi:isolate;
+}
+@media(max-width:750px) and (orientation:portrait){
+ [dir="rtl"] #overlay:is(.pause,.settings.wide,.controls,.lobby,.duoFinish,.exitPair):not(.photo):before{
+  width:100%;background:linear-gradient(257deg,#080e14f5,#0b141cde 72%,#0b141cc7);
+ }
+}
+@media (max-height:550px){
+ [dir="rtl"] #overlay:not(.photo) .hints{right:auto;left:max(12px,calc(8px + env(safe-area-inset-left,0px)))}
+}

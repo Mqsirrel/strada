@@ -1,9 +1,10 @@
 import {STAGE,sections,timeStr} from './route.js'
+import {t,sectionName} from './i18n.js'
 
 const key='strada-passo-sera-sectors-1'
 const full=sections.length
 const clean=x=>Number.isFinite(x)&&x>0&&x<1e6
-const speed=(v,imperial)=>Math.round(v*(imperial?.621371:1))+(imperial?' mph':' km/h')
+const speed=(v,imperial)=>Math.round(v*(imperial?.621371:1))+' '+t(imperial?'unitMph':'unitKmh')
 const diff=t=>Math.abs(t)<.005?'±0.00':(t<0?'−':'+')+Math.abs(t).toFixed(2)
 const tone=t=>t<-.005?'gain':t>.005?'loss':''
 function reference(line,i){
@@ -26,7 +27,7 @@ export class SectorBook {
   }
   outcome(s,trial,pref){
     const comparison=s.racing?trial.target(pref):null
-    const name=comparison===trial.best&&comparison?'Best run':comparison?'Pace':'Top speed'
+    const name=comparison===trial.best&&comparison?t('bestRun'):comparison?t('paceLabel'):t('topSpeedCol')
     const rows=s.sectorTimes.map((elapsed,j)=>{
       const i=s.sector-s.sectorTimes.length+j
       const peak=s.sectorPeaks[j]
@@ -47,7 +48,7 @@ export class SectorBook {
   notice(s,trial,pref){
     const last=this.outcome(s,trial,pref).rows.at(-1)
     if(!last)return ''
-    return 'Sector '+s.sector+'   ·   '+timeStr(last.elapsed)+(last.delta!=null?'   '+diff(last.delta)+' s':'')
+    return t('sectorWord')+' '+s.sector+'   ·   '+timeStr(last.elapsed)+(last.delta!=null?'   '+diff(last.delta)+' '+t('unitSec'):'')
   }
   table(s,trial,p){
     const result=s.finished&&this.result?this.result:this.outcome(s,trial,p.rival)
@@ -59,10 +60,10 @@ export class SectorBook {
     const form=(label,elapsed,top,gap,record=false)=>
       '<tr><th scope="row">'+label+'</th><td class="'+(record?'record':'')+'">'+timeStr(elapsed)+'</td>'+
       '<td class="'+(comparison?tone(gap):'')+'">'+(comparison?diff(gap):speed(top,p.imperial))+'</td></tr>'
-    const best=s.racing&&this.ideal?'<p class="ideal">Best sectors combined <b>'+timeStr(this.ideal)+'</b></p>':''
-    return '<table class="lapChart"><thead><tr><th>Sector</th><th>Time</th><th>'+(comparison?'vs ':'')+name+'</th></tr></thead>'+
-      '<tbody>'+rows.map(v=>form(sections[v.i].name,v.elapsed,v.peak,v.delta,v.gain)).join('')+'</tbody>'+
-      '<tfoot>'+form('Total',total,peak,delta)+'</tfoot></table>'+
-      (any?'<p class="recordNote">Gold marks a faster personal sector.</p>':'')+best
+    const best=s.racing&&this.ideal?'<p class="ideal">'+t('idealCombined')+' <b>'+timeStr(this.ideal)+'</b></p>':''
+    return '<table class="lapChart"><thead><tr><th>'+t('colSector')+'</th><th>'+t('colTime')+'</th><th>'+(comparison?t('vsPrefix'):'')+name+'</th></tr></thead>'+
+      '<tbody>'+rows.map(v=>form(sectionName(v.i),v.elapsed,v.peak,v.delta,v.gain)).join('')+'</tbody>'+
+      '<tfoot>'+form(t('totalRow'),total,peak,delta)+'</tfoot></table>'+
+      (any?'<p class="recordNote">'+t('recordNote')+'</p>':'')+best
   }
 }

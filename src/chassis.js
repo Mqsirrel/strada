@@ -170,10 +170,12 @@ export function stepChassis(s,input,dt){
   const turn=s.wrecked?0:clamp(+input.turn||0,-1,1)
   const gas=s.wrecked?0:clamp(+input.throttle||0,0,1)
   const stop=s.wrecked ? .83:clamp(+input.brake||0,0,1)
+  const analog=!!input.analog,touch=!!input.touch
   s.throttle=damp(s.throttle,gas,gas>s.throttle?19:31,dt)
   s.hand=damp(s.hand,hand,hand>s.hand?13:8,dt)
   s.brake=damp(s.brake,stop,26,dt)
-  s.angle=damp(s.angle,turn,auto?19:turn===0?13.4:turn*s.angle<0?11.2:7.8,dt)
+  const steerRate=auto?19:analog?(turn===0?18:turn*s.angle<0?22:18):touch?(turn===0?15:turn*s.angle<0?14:11.5):(turn===0?13.4:turn*s.angle<0?11.2:7.8)
+  s.angle=damp(s.angle,turn,steerRate,dt)
   const u=s.vel,v=s.sideVel,r=s.rot,speed=abs(u)
   const slope=grade(s.d)
   const incline=bank(s.d)-.00234*s.l
@@ -210,7 +212,8 @@ export function stepChassis(s,input,dt){
   // Timed sectors deliberately leave most of each turn to the driver.
   const feed=auto?1:s.racing?(tour ? .281:.143):(tour ? .889:.436)
   const rFeed=preview*u*feed/max(.82,1-s.l*preview)
-  const straighten=clamp(speed*.53,.06,pilot?3.92:2.89)
+  const yieldAssist=analog?(1-.38*smooth(.05,.85,abs(s.angle))):1
+  const straighten=clamp(speed*.53,.06,pilot?3.92:2.89)*yieldAssist
   const headingError=clamp(course,-.47,.47)
   const aimAssist=reverse?0:(rFeed-straighten*headingError)
   const demand=(s.angle+s.alignment)*inputMax*dir+(1-.727*s.hand)*aimAssist
@@ -225,7 +228,7 @@ export function stepChassis(s,input,dt){
   // The driver can oppose a damaged rack. A fresh tie-rod strike reaches
   // the wheels even when the wreck has no steering input.
   s.steerDemand=clamp((s.wrecked?0:desired)+ride.rack,-cfg.lock,cfg.lock)
-  s.steer=damp(s.steer,s.steerDemand,19.5,dt)
+  s.steer=damp(s.steer,s.steerDemand,analog?26:19.5,dt)
   const sd=sin(s.steer),cd=cos(s.steer)
   const fwdFront=u*cd+(v+a*r)*sd
   const frontSlip=atan2(u*sd-(v+a*r)*cd,max(5.5,abs(fwdFront)))

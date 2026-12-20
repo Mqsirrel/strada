@@ -417,3 +417,91 @@ kbd{font:450 1em/1 Bahnschrift,"Segoe UI",sans-serif;display:inline-flex;align-i
  .garage .dataRows span{font-size:11px;letter-spacing:.04em}
  :is(.garage,.workshop) .row{min-height:clamp(38px,5.25vh,56px)}
 }
+
+/* Native Arabic RTL layout. Preserve cursive joins (letter-spacing: 0) and
+   keep gauges, timers, and touch controls cleanly oriented. */
+[dir="rtl"]{
+ font-family:"SF Arabic","Geeza Pro","Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;
+}
+[dir="rtl"] #load{
+ font-family:"SF Arabic","Geeza Pro","Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;
+}
+[dir="rtl"] :is(#load .routeName,#loadMessage,#place,#standing span,#discipline,#driveMode,.panel h1,.row,.hints,.kicker,.subhead,.detail,.breadcrumb,.lapChart thead th,.driveTag,.photo .tip){
+ letter-spacing:0;
+ text-transform:none;
+}
+[dir="rtl"] .panel h1{transform:none;font-weight:600}
+[dir="rtl"] .bootBlock{left:auto;right:var(--margin);align-items:flex-start}
+[dir="rtl"] #load .routeName{margin:.8em .11em 0 0}
+[dir="rtl"] .photoNote{right:auto;left:var(--margin);text-align:left}
+[dir="rtl"] #plates:after{background:
+ linear-gradient(180deg,rgba(5,9,13,.39),transparent 30%,transparent 66%,rgba(4,6,9,.71) 100%),
+ radial-gradient(ellipse 52% 38% at 100% 6%,rgba(8,10,14,.62),transparent)}
+[dir="rtl"] .loadMeter{margin-left:0;margin-right:auto}
+[dir="rtl"] #bar:after{transform-origin:right}
+[dir="rtl"] .objective{left:auto;right:var(--edge)}
+[dir="rtl"] #hud:before{inset:0 0 auto auto;background:radial-gradient(ellipse at 88% 9%,#07111ac2 0%,#09111882 31%,#09111833 60%,transparent 73%)}
+[dir="rtl"] #standing{border-right:0;border-left:1px solid #ffffff66;padding-right:0;padding-left:1.18em}
+[dir="rtl"] #progress{transform-origin:right center}
+[dir="rtl"] #remain{margin-left:0;margin-right:auto;padding-left:0;padding-right:.52em;direction:ltr;unicode-bidi:isolate}
+[dir="rtl"] .corner{right:auto;left:var(--edge)}
+[dir="rtl"] .corner:before{inset:calc(-1 * var(--bottom)) -4em -2em calc(-1 * var(--edge));background:radial-gradient(ellipse at 20% 34%,#06090c63 2%,transparent 67%)}
+[dir="rtl"] .quick{margin-right:0;margin-left:-.45em}
+[dir="rtl"] #fps{right:auto;left:0;direction:ltr;unicode-bidi:isolate}
+[dir="rtl"] #chrono,[dir="rtl"] #penalty,[dir="rtl"] #rival{direction:ltr;unicode-bidi:isolate}
+[dir="rtl"] #hud .instruments{direction:ltr}
+[dir="rtl"] .navigator{left:auto;right:calc(var(--edge)*.87)}
+[dir="rtl"] .instruments{right:auto;left:calc(var(--edge)*.75)}
+[dir="rtl"] .compact .instruments{right:auto;left:var(--edge)}
+[dir="rtl"] #overlay:not(.photo):before{
+ inset:0 -3vh 0 auto;transform:skewX(9deg);transform-origin:top left;
+ background:linear-gradient(249deg,#090e12f4 6%,#0d151be9 44%,#10181dc4 81%,#151c2296);
+ border-right:0;border-left:1px solid #e8ede933;
+}
+[dir="rtl"] .panel{
+ padding:max(env(safe-area-inset-top),clamp(24px,5.75vh,91px)) max(env(safe-area-inset-right),var(--edge)) env(safe-area-inset-bottom) 0;
+ margin-right:0;
+}
+[dir="rtl"] .panel nav,[dir="rtl"] .stack{text-align:right}
+[dir="rtl"] .row{padding:.12em 1.32em 0 5.2%}
+[dir="rtl"] .row:after{border-left:0;border-right:2px solid #ffc657;background:linear-gradient(270deg,#ffb43c30,#ffbc5f17 54%,transparent 98%)}
+[dir="rtl"] .row>.end{margin-left:0;margin-right:auto}
+[dir="rtl"] .hints{right:auto;left:max(env(safe-area-inset-left),var(--edge))}
+[dir="rtl"] .breadcrumb{right:auto;left:max(env(safe-area-inset-left),var(--edge))}
+[dir="rtl"] .breadcrumb .dim,[dir="rtl"] .dataRows b,[dir="rtl"] .lapChart td{direction:ltr;unicode-bidi:isolate}
+[dir="rtl"] .places td:first-child,[dir="rtl"] .places th:nth-child(2),[dir="rtl"] .lapChart th:first-child{text-align:right}
+[dir="rtl"] .lapChart td,[dir="rtl"] .lapChart th{text-align:left}
+[dir="rtl"] .places td i{margin-right:0;margin-left:.65em}
+[dir="rtl"] .photo .tip{left:auto;right:var(--edge)}
+[dir="rtl"] .photo .focusRing{right:auto;left:max(env(safe-area-inset-left),var(--edge))}
+[dir="rtl"] .photo .hints{left:50%;right:auto;transform:translateX(-50%)}
+[dir="rtl"] .lookouts .kicker{margin:0 .56em 1.42em 0}
+[dir="rtl"] #overlay .end>svg:first-child,[dir="rtl"] #overlay .row>svg.arrow{transform:scaleX(-1)}
+@media (max-width:700px){
+ [dir="rtl"] .panel,[dir="rtl"] .wide .panel{padding-left:0;padding-right:max(env(safe-area-inset-right),6.5vw)}
+ [dir="rtl"] #overlay:not(.photo):before,[dir="rtl"] #overlay.wide:not(.photo):before{right:0;left:0;transform:none}
+ [dir="rtl"] .garage .row,[dir="rtl"] .row{padding-right:.73em;padding-left:.57em}
+}
+@media (max-width:590px) and (orientation:portrait){
+ [dir="rtl"] .photoNote{left:auto;right:var(--margin);text-align:right}
+ [dir="rtl"] .loadMeter{margin:0}
+}
+@media (max-width:590px){
+ [dir="rtl"] .inEvent #remain{margin:0;padding:0}
+ [dir="rtl"] .inEvent .quick{right:auto;left:0}
+ [dir="rtl"] .inEvent #now{left:auto;right:-3.86em}
+}
+@media(max-aspect-ratio: 929/1000){
+ [dir="rtl"] :is(.garage,.workshop) .panel .brand{left:auto;right:max(env(safe-area-inset-right),6.5vw)}
+ [dir="rtl"] :is(.garage,.workshop) .stack{padding-right:0;padding-left:8px}
+}
+@media (pointer:coarse){
+ [dir="rtl"] #hud .objective{left:auto;right:var(--safeR)}
+ [dir="rtl"] #hud .corner{right:auto;left:var(--safeL)}
+ [dir="rtl"] #hud .quick{margin-left:0}
+ [dir="rtl"] #hud .navigator{left:var(--safeL);right:auto}
+ [dir="rtl"] #hud .instruments,[dir="rtl"] #hud.compact .instruments{right:var(--safeR);left:auto}
+ [dir="rtl"] #hud.leftPedals .navigator{right:var(--safeR);left:auto}
+ [dir="rtl"] #hud.leftPedals .instruments{left:var(--safeL);right:auto}
+ [dir="rtl"] #hud #signal:not([hidden]){text-align:right;box-shadow:inset -2px 0 var(--warning),0 3px 12px #0207072b;border-radius:6px 2px 2px 6px}
+}

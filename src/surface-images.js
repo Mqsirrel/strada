@@ -6,7 +6,7 @@ import {asset} from './asset.js'
 // Leave road markings, near foliage, signage, paint and instruments alone.
 const compact=new Set(['luce.webp','tramonto.webp','aretes.webp','treeline.webp',
   'villages.webp','stella.webp','bridges.webp','forte.webp','tunnels.webp',
-  'bark.webp','schist.webp','groves.webp'])
+  'bark.webp','schist.webp','groves.webp','slate.webp','fields.webp'])
 
 export function handheld(coarse,width,height){
   return !!coarse&&Math.min(width,height)>0&&Math.min(width,height)<=960
@@ -19,8 +19,16 @@ export function mipSize(file,w,h,small,maxSide){
 
 const normal=new T.TextureLoader()
 const path=file=>asset('./surface/'+file)
-export function materialImage(file,bank){
-  if(!bank||!compact.has(file))return normal.loadAsync(path(file))
+const mobilePath=file=>asset('./surface/m/'+file)
+function decodeImg(img){
+  return img?.decode?img.decode().catch(()=>{}):Promise.resolve()
+}
+export async function materialImage(file,bank){
+  if(!bank||!compact.has(file)){
+    const t=await normal.loadAsync(path(file))
+    await decodeImg(t.image)
+    return t
+  }
   return bank.load(file)
 }
 const tick=()=>new Promise(resolve=>setTimeout(resolve,16))
@@ -29,18 +37,27 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,16))
 // roughness or occlusion in alpha, independent of the RGB data.
 // Retain the reduced source so WebGL can restore it after a context loss.
 export class SurfaceImages {
-  constructor(touch,index,maxSide,redraw,source=new T.ImageLoader()){
+  constructor(touch,index,maxSide,redraw,source){
     this.touch=touch
     this.small=touch&&index<=1
     this.maxSide=maxSide||8192
     this.redraw=redraw
-    this.source=source
+    this.useMobileFiles=!source&&!globalThis.__stradaFiles
+    this.source=source||new T.ImageLoader()
     this.items=[]
   }
   async sample(file,small){
-    const original=await this.source.loadAsync(path(file))
+    let original,preScaled=false
+    if(small&&compact.has(file)&&this.useMobileFiles){
+      try{
+        original=await this.source.loadAsync(mobilePath(file))
+        preScaled=true
+      }catch{}
+    }
+    if(!original)original=await this.source.loadAsync(path(file))
+    await decodeImg(original)
     const {width:w,height:h}=original
-    const [x,y]=mipSize(file,w,h,small,this.maxSide)
+    const [x,y]=mipSize(file,w,h,small&&!preScaled,this.maxSide)
     if((x!==w||y!==h)&&typeof createImageBitmap==='function'){
       try{
         const resized=await createImageBitmap(original,{

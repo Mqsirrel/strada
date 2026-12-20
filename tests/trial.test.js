@@ -5,6 +5,7 @@ import * as T from 'three'
 import {Drive} from '../src/drive.js'
 import {roadPoint,LENGTH} from '../src/route.js'
 import {GhostLine,Recorder,Trial} from '../src/trial.js'
+import {setLang} from '../src/i18n.js'
 import {Rival} from '../src/rival.js'
 import {vehicleData} from '../src/motor.js'
 
@@ -53,8 +54,12 @@ test('The ghost retains the first split on reversing, excludes repairs and never
   assert.equal(held.d,17)
   const trial=new Trial()
   trial.pace=line
+  setLang(1)
   trial.show(s,0)
   assert.equal(s.rival.label,'Pace')
+  setLang(0)
+  trial.show(s,0)
+  assert.equal(s.rival.label,'المعيار')
   assert.equal(s.nearby.length,0)
   trial.show(s,2)
   assert.equal(s.rival,null)

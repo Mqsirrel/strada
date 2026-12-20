@@ -19,6 +19,16 @@ export function parseBosco(buf){
   map.needsUpdate=true
   return map
 }
+export function neutralBosco(){
+  const map=new T.DataArrayTexture(new Uint8Array(32).fill(128),2,2,2)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.generateMipmaps=true
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter
+  map.name='Bosco / neutral'
+  map.needsUpdate=true
+  return map
+}
 export async function boscoData(){
   const resource=await binary('./surface/bosco.bin')
   if(!resource.ok)throw Error('Missing forest floor')

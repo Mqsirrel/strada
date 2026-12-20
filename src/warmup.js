@@ -33,8 +33,9 @@ export async function warmDevice(g,progress,interior=false){
   const scene=g.scene
   const [resolve,isolate,scatter,film,air]=g.optics.passes
   const seen=new Set()
-  const main=[g.car,g.reflector,g.stage,g.sky,g.nature.root,g.basin.root,g.sprigs?.root,g.ivy?.root,
-    g.trails?.mesh,g.leaves?.mesh,g.precipitation?.mesh]
+  const main=[g.car,g.reflector,g.stage,g.sky,g.nature.root,g.basin.root,g.sprigs?.root,g.ivy?.root]
+  if(!g.handheld)main.push(g.trails?.mesh,g.leaves?.mesh,g.precipitation?.mesh)
+  else if(g.rig?.weather&&g.rig.weather!==3&&g.precipitation?.mesh)main.push(g.precipitation.mesh)
   if(g.crashes&&!g.handheld){
     g.crashes.prepareBodies?.([g.car.data,...(g.trafficData??[])])
     g.impactPrograms??=impactPrograms([g.car,g.reflector],g.crashes)
@@ -46,7 +47,7 @@ export async function warmDevice(g,progress,interior=false){
   // Only a few of the tunnels, timing gates, waterfalls and houses are
   // visible at the first corner. Include their hidden meshes nevertheless.
   main.push(scene,g.cockpit?.sunMap?.scene)
-  if(g.materials?.stream)main.push(new T.Mesh(g.sky.geometry,g.materials.stream))
+  if(g.materials?.stream&&!g.handheld)main.push(new T.Mesh(g.sky.geometry,g.materials.stream))
   const programs=gatherPrograms([...main,resolve,isolate,scatter,air],seen)
   // Override materials for the two shadow passes.
   const rock=g.nature.sets[5]
@@ -96,6 +97,10 @@ export async function warmDevice(g,progress,interior=false){
   const overlap=!!r.extensions?.has?.('KHR_parallel_shader_compile')
   const rows=jobs.map((_,i)=>i)
   const lanes=!overlap?1:jobs.length>9&&globalThis.navigator?.hardwareConcurrency>=8?3:2
+  let lastYield=performance.now()
+  const maybeYield=async()=>{
+    if(performance.now()-lastYield>12){await tick();lastYield=performance.now()}
+  }
   trace?.('pipeline',lanes)
   const compile=async()=>{
     while(rows.length){
@@ -126,12 +131,12 @@ export async function warmDevice(g,progress,interior=false){
       for(const o of items)owner.delete(o.material)
       trace?.('queried',job)
       step(2,'Preparing the light')
-      await tick()
+      await maybeYield()
     }
   }
   const upload=async()=>{
     for(const texture of textures){
-      await tick()
+      await maybeYield()
       if(r.getContext().isContextLost())throw Error('WebGL context unavailable')
       r.initTexture(texture)
       trace?.('uploaded',texture.name||texture.id)
