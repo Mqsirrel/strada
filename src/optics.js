@@ -337,13 +337,14 @@ export class Optics{
       return pass
     })
   }
-  resize(w,h,quality=1,outW=w,outH=h){
-    const scale=quality>1.2?1.54:quality>1.05?1.94:quality>=.96?2.45:quality>=.75?2.95:3.47
+  resize(w,h,quality=1,outW=w,outH=h,handheld=false){
+    const q=handheld?Math.min(quality,.68):quality
+    const scale=q>1.2?1.54:q>1.05?1.94:q>=.96?2.45:q>=.75?2.95:3.47
     const aw=Math.max(2,Math.ceil(w/scale)),ah=Math.max(2,Math.ceil(h/scale))
-    this.u.airQuality.value=quality
+    this.u.airQuality.value=q
     this.u.airPixel.value.set(1/aw,1/ah)
     this.localAir.setSize(aw,ah);this.previousAir.setSize(aw,ah)
-    const stride=quality>1.2?2.85:quality>1.05?3.46:4
+    const stride=q>1.2?2.85:q>1.05?3.46:4
     const sw=Math.max(2,Math.ceil(w/stride)),sh=Math.max(2,Math.ceil(h/stride))
     this.u.px.value.set(1/w,1/h)
     this.u.displayPixel.value.set(1/outW,1/outH)

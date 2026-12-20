@@ -145,6 +145,7 @@ export class Menu {
     if(page==='photo'){
       this.photoIndex=this.app.prefs.camera===4?interiorFirst:0
       this.orbit=photoView(this.photoIndex,this.app.state.carId)
+      if(this.orbit.seat)this.app.game.ensureCockpit?.(()=>this.app.invalidate())
     }else if(page==='garage'||page==='workshop'){
       if(!this.orbit?.garage)this.orbit={azimuth:.759,pitch:.205,radius:7.78,height:.66,fov:37,shift:.193,garage:true}
     }else if(page==='finish'){
@@ -441,6 +442,7 @@ export class Menu {
         if(app.saving)return
         this.photoIndex=(this.photoIndex+1)%photoCount
         this.orbit=photoView(this.photoIndex,s.carId,this.orbit)
+        if(this.orbit.seat)app.game.ensureCockpit?.(()=>app.invalidate())
         this.build()
       }else this.orbit.azimuth=Math.cos(this.orbit.azimuth)>0?2.385:.759
       app.invalidate();return

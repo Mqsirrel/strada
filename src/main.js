@@ -83,7 +83,7 @@ export class Strada {
     const report=loaderProgress(loader,document.getElementById('loadMessage'),!!window.__stradaFiles)
     report(0,'Opening the route')
     const game=this.game=new Renderer(canvas,v=>report(.54*v,v<.49?'Loading the landscape':'Preparing the road'))
-    await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()}),this.trial.prepare(this.prefs.best,staging)])
+    await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()},{eager:staging,cockpit:staging||this.prefs.camera===4}),this.trial.prepare(this.prefs.best,staging)])
     this.hud.chart.attach(game)
     this.workTimer=new WorkTimer(game.r.getContext())
     const sample=this.audio.surfaceMaps(game.rig.u,game.r,game.funivia?.run)
@@ -108,6 +108,16 @@ export class Strada {
     }
     this.ready=true
     this.duo.ready()
+    if(!staging&&!window.__stradaFiles&&'serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+      navigator.serviceWorker.register('./sw.js').catch(()=>{})
+    }
+    if(!staging){
+      game.streamDeferred?.((name,_obj,quiet)=>{
+        if(name==='villages'||name==='funivia'){this.hud.chart.attach(game);this.hud.nextMap=0}
+        if(name==='funivia'&&game.funivia?.run)this.audio.sonic.sites.setLift(game.funivia.run)
+        if(!quiet)this.invalidate()
+      })
+    }
     if(staging||import.meta.env.DEV||params.has('diagnostics')){
       Object.assign(window,{game,state:this.state,app:this,ready:true})
       if(staging)this.installStudio()
@@ -183,6 +193,13 @@ export class Strada {
     this.game.cockpit.repair?.()
     this.game.force=true
     this.hud.nextMap=0
+    if(distance>600){
+      this.game.ensureWorld?.(distance,(name,_obj,quiet)=>{
+        if(name==='villages'||name==='funivia'){this.hud.chart.attach(this.game);this.hud.nextMap=0}
+        if(name==='funivia'&&this.game.funivia?.run)this.audio.sonic.sites.setLift(this.game.funivia.run)
+        if(!quiet)this.invalidate()
+      })
+    }
     this.menu.close()
     this.applyPrefs()
   }
@@ -231,6 +248,7 @@ export class Strada {
     climate(s,light.weather,s.d)
     g.rig.style=style
     g.camIndex=p.camera;g.motion=p.motion
+    if(p.camera===4&&g.ensureCockpit&&!g.cockpitLoaded)g.ensureCockpit(()=>this.invalidate())
     if(s.pair||!p.cinematic||this.reducedMotion.matches)s.incident=null
     g.cockpit.imperial=!!p.imperial
     g.cockpit.hands=p.hands

@@ -35,14 +35,14 @@ export async function warmDevice(g,progress,interior=false){
   const seen=new Set()
   const main=[g.car,g.reflector,g.stage,g.sky,g.nature.root,g.basin.root,g.sprigs?.root,g.ivy?.root,
     g.trails?.mesh,g.leaves?.mesh,g.precipitation?.mesh]
-  if(g.crashes){
+  if(g.crashes&&!g.handheld){
     g.crashes.prepareBodies?.([g.car.data,...(g.trafficData??[])])
     g.impactPrograms??=impactPrograms([g.car,g.reflector],g.crashes)
     main.splice(2,0,...g.impactPrograms,g.crashes.root)
   }
   // Link the complete driver view early. A late cabin batch otherwise
   // leaves one heavy program running on its own at the end of startup.
-  if(interior||g.cockpit?.root)main.splice(main.indexOf(g.stage),0,g.cockpit?.root)
+  if(interior||g.cockpit?.root?.isObject3D)main.splice(main.indexOf(g.stage),0,g.cockpit?.root)
   // Only a few of the tunnels, timing gates, waterfalls and houses are
   // visible at the first corner. Include their hidden meshes nevertheless.
   main.push(scene,g.cockpit?.sunMap?.scene)
@@ -139,7 +139,65 @@ export async function warmDevice(g,progress,interior=false){
     }
   }
   await Promise.all([...Array.from({length:lanes},compile),upload()])
+  g._warmedTextures=textures
+  g._warmedPrograms=seen
   trace?.('warmed')
+}
+const idle=()=>new Promise(resolve=>setTimeout(resolve,16))
+// Compile and upload textures for a lazily streamed landmark or cockpit in
+// small slices so active driving stays responsive.
+export async function warmRoot(g,roots){
+  const r=g?.r
+  if(!r?.compileAsync)return
+  const list=Array.isArray(roots)?roots:[roots]
+  const seen=(g._warmedPrograms??=new Set())
+  const warmedTex=(g._warmedTextures??=new Set())
+  const programs=gatherPrograms(list,seen)
+  const textures=new Set()
+  for(const item of programs){
+    for(const entry of Object.values(item.material.uniforms??{})){
+      const t=entry?.value
+      if(t?.isTexture&&t.version>0&&t.image&&!t.isRenderTargetTexture&&!t.isDepthTexture&&!t.isCubeTexture&&!warmedTex.has(t))
+        textures.add(t)
+    }
+  }
+  for(const tex of textures){
+    if(r.getContext().isContextLost())return
+    r.initTexture(tex)
+    warmedTex.add(tex)
+    await idle()
+  }
+  const size=3
+  for(let i=0;i<programs.length;i+=size){
+    if(r.getContext().isContextLost())return
+    const chunk=programs.slice(i,i+size)
+    const group=new T.Group()
+    group.children=chunk
+    const back=r.getRenderTarget()
+    let task
+    try{
+      r.setRenderTarget(g.mainTarget)
+      task=r.compileAsync(group,g.camera,g.scene)
+    }finally{r.setRenderTarget(back)}
+    await task
+    for(const proxy of chunk){
+      const program=r.properties?.get(proxy.material)?.currentProgram
+      program?.getUniforms()
+      program?.getAttributes()
+    }
+    await idle()
+  }
+}
+export async function warmCrash(g){
+  if(!g?.crashes||g.impactPrograms)return
+  g.crashes.prepareBodies?.([g.car.data,...(g.trafficData??[])])
+  g.impactPrograms=impactPrograms([g.car,g.reflector],g.crashes)
+  const tex=g.crashes.wear
+  if(tex?.image&&g.r?.initTexture&&!g.r.getContext().isContextLost()){
+    g.r.initTexture(tex)
+    await idle()
+  }
+  await warmRoot(g,[...g.impactPrograms,g.crashes.root])
 }
 export function loaderProgress(root,label,offline){
   const start=offline?.21:.03

@@ -28,7 +28,8 @@ export class SunCache{
     this.now=time
     const shift=Math.abs(d-mark)
     const target=this.maps[this.write]
-    const width=this.resolution||sizeForLight(scale),height=width*5/8
+    const raw=this.resolution||sizeForLight(scale)
+    const width=this.maxResolution?Math.min(raw,this.maxResolution):raw,height=width*5/8
     const reset=force||shift>26||width!==target.width&&this.pending||this.pending&&Math.abs(d-this.anchor)>4.4
     if(!reset&&!this.pending&&shift<=19.65)return null
     this.blend=!reset

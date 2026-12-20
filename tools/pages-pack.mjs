@@ -53,6 +53,13 @@ const page=html.replace('</head>','  '+markup.join('\n  ')+'\n</head>')
 await writeFile(htmlPath,page)
 await writeFile(path.join(dist,'.nojekyll'),'')
 
+// Stamp Service Worker cache version from the packed HTML + manifest hash.
+const swPath=path.join(dist,'sw.js')
+const swHash=hash(page).slice(0,12)
+const sw=(await readFile(swPath,'utf8')).replaceAll('__STRADA_CACHE__','strada-'+swHash)
+assert(!sw.includes('__STRADA_CACHE__'),'Failed to stamp SW cache version')
+await writeFile(swPath,sw)
+
 console.log(
   'Pages pack:',
   names.length,'model files ->',

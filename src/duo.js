@@ -29,7 +29,7 @@ const offline='Open the online version of Strada to join a private drive.'
 export class Duo{
   constructor(app,staging=false){
     this.app=app
-    this.online=!staging&&/^https?:$/.test(location.protocol)
+    this.online=!staging&&/^https?:$/.test(location.protocol)&&!location.hostname.endsWith('.github.io')
     this.sector=0
     this.notice=''
     this.code=''

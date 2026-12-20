@@ -167,7 +167,8 @@ function damageMaterial(source,map,heat,panel){
 // Keep a reference during repairs so the next impact can reuse the program.
 export function impactPrograms(cars,fx){
   return cars.filter(car=>car?.shell).map(car=>{
-    const material=damageMaterial(car.shell.material,fx.wear,fx.heat,{uniforms:{}})
+    const source=car.panelDamage?.original??car.shell.material
+    const material=damageMaterial(source,fx.wear,fx.heat,{uniforms:{}})
     const proxy=new T.Mesh(car.shell.geometry,material)
     proxy.visible=false
     return proxy

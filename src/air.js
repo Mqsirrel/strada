@@ -80,7 +80,7 @@ export const airPass=/*glsl*/`
     // The scattering integral must follow the same two light maps as
     // the road. Changing the light projection instantly left a flash in
     // the sky every 20 metres. The two sets of taps now share one budget.
-    int probes=airQuality<.69?10:airQuality<.84?14:airQuality<.93?18:22;
+    int probes=airQuality<.62?6:airQuality<.74?10:airQuality<.87?14:airQuality<.94?18:22;
     float weight=shadeHistory;
     float sum;
     if(weight<=.001){

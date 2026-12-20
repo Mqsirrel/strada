@@ -6,7 +6,7 @@ import {asset} from './asset.js'
 // Leave road markings, near foliage, signage, paint and instruments alone.
 const compact=new Set(['luce.webp','tramonto.webp','aretes.webp','treeline.webp',
   'villages.webp','stella.webp','bridges.webp','forte.webp','tunnels.webp',
-  'slate.png','bark.png','schist.png','groves.png'])
+  'bark.webp','schist.webp','groves.webp'])
 
 export function handheld(coarse,width,height){
   return !!coarse&&Math.min(width,height)>0&&Math.min(width,height)<=960

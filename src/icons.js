@@ -22,7 +22,6 @@ const paths={
   iris:'<circle cx="12" cy="12" r="9.5"/><path d="M7.6 3.65 13.5 9M17.3 4.2l-1.6 7.6m5.1 3.6-7.5 0M16 20.55 10.4 15M6.5 19.7 8.3 12m-5.2-3h10.5M13.5 9l2 3.5-2 2.8h-3l-2-3 2-3.3"/>',
   tune:'<path d="M5 3v3m0 5v10M12 3v11m0 5v2m7-18v4m0 5v9"/><rect x="3" y="6" width="4" height="5" rx="1"/><rect x="10" y="14" width="4" height="5" rx="1"/><rect x="17" y="7" width="4" height="5" rx="1"/>',
   timer:'<path d="M10 2h4m-2 0v3m7 1 1.5-1.5M12 9v4l3 2"/><circle cx="12" cy="13.5" r="8.5"/>',
-  music:'<path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="18" rx="3.1" ry="2.6"/><ellipse cx="18" cy="16" rx="3.1" ry="2.6"/>',
   controls:'<rect x="1.5" y="5" width="21" height="14" rx="2"/><path d="M5.5 9h.1m3.3 0H9m3 0h.1m3 0h.1m3.3 0h.1m-13 3h.1m3.2 0H9m3 0h.1m3 0h.1m3.3 0h.1M8 15h8"/>',
   view:'<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><circle cx="12" cy="12" r="3"/>',
   save:'<path d="m7 11 5 5 5-5m-5 4V3M4 17v4h16v-4"/>',
