@@ -4,6 +4,34 @@ import {readSurface,SonicState} from './sonic-state.js'
 import {impactRate} from './incident.js'
 
 const move=(param,to,now,seconds=.045)=>param.setTargetAtTime(to,now,seconds)
+const isIOS=typeof navigator!=='undefined'&&(/iP(?:hone|ad|od)/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))
+let cachedSilence=''
+function silentWavUrl(){
+  if(cachedSilence)return cachedSilence
+  if(typeof btoa!=='function')return ''
+  const size=2000,buf=new Uint8Array(44+size)
+  const view=new DataView(buf.buffer)
+  const write=(at,s)=>{for(let i=0;i<s.length;i++)buf[at+i]=s.charCodeAt(i)}
+  write(0,'RIFF');view.setUint32(4,36+size,true);write(8,'WAVE')
+  write(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true)
+  view.setUint16(22,1,true);view.setUint32(24,8000,true);view.setUint32(28,8000,true)
+  view.setUint16(32,1,true);view.setUint16(34,8,true)
+  write(36,'data');view.setUint32(40,size,true)
+  buf.fill(0x80,44)
+  let raw=''
+  for(let i=0;i<buf.length;i++)raw+=String.fromCharCode(buf[i])
+  cachedSilence='data:audio/wav;base64,'+btoa(raw)
+  return cachedSilence
+}
+function kickAudio(ac){
+  try{
+    const src=ac.createBufferSource()
+    src.buffer=ac.createBuffer(1,1,22050)
+    src.connect(ac.destination)
+    src.onended=()=>{try{src.disconnect()}catch{}}
+    src.start(0)
+  }catch{}
+}
 function bus(ac,dest,gain=1){
   const node=ac.createGain()
   node.gain.value=gain
@@ -116,7 +144,7 @@ class BufferMotor{
       this.send=bus(this.ac,this.out,0)
       move(this.send.gain,1,this.ac.currentTime,.009)
       this.next=this.ac.currentTime+.006
-      this.pump()
+      if(this.ac.state==='running')this.pump()
     }else{
       const t=this.ac.currentTime,send=this.send
       move(send.gain,0,t,.004)
@@ -130,7 +158,7 @@ class BufferMotor{
     }
   }
   pump(){
-    if(!this.active)return
+    if(!this.active||this.ac.state!=='running')return
     const ac=this.ac
     this.next=Math.max(this.next,ac.currentTime)
     while(this.next<ac.currentTime+.085&&this.queue.size<4){
@@ -163,9 +191,38 @@ export class AudioDirector{
     if(lift)this.sonic.sites.setLift(lift)
     this.sonic.water=await readSurface(maps,renderer)
   }
+  setSession(wantPlayback){
+    const active=Boolean(wantPlayback&&!this.asleep&&!this.prefs.muted&&this.prefs.sfx>0)
+    if(typeof navigator!=='undefined'&&'audioSession' in navigator&&navigator.audioSession){
+      const next=active?'playback':'auto'
+      try{if(navigator.audioSession.type!==next)navigator.audioSession.type=next}catch{}
+    }
+    if(isIOS&&typeof document!=='undefined'){
+      if(active){
+        if(!this.carrier){
+          const el=document.createElement('audio')
+          el.setAttribute('playsinline','')
+          el.setAttribute('webkit-playsinline','')
+          el.setAttribute('x-webkit-airplay','deny')
+          el.loop=true
+          el.preload='auto'
+          const src=silentWavUrl()
+          if(src)el.src=src
+          this.carrier=el
+        }
+        if(this.carrier.paused&&this.carrier.src)this.carrier.play()?.catch?.(()=>{})
+      }else if(this.carrier&&!this.carrier.paused){
+        this.carrier.pause()
+      }
+    }
+  }
   start(){
+    this.setSession(true)
     if(this.ac){
-      if(this.ac.state!=='running'&&!this.asleep)this.ac.resume().catch(()=>{})
+      if(this.ac.state!=='running'&&!this.asleep){
+        kickAudio(this.ac)
+        this.ac.resume().then(()=>{if(this.ac&&!this.asleep)this.apply()}).catch(()=>{})
+      }
       return
     }
     const Context=window.AudioContext||window.webkitAudioContext
@@ -173,15 +230,23 @@ export class AudioDirector{
     let ac
     try{ac=new Context({latencyHint:'interactive'})}catch{return}
     this.initGraph(ac)
+    kickAudio(ac)
     this.apply()
-    ac.resume().catch(()=>{})
+    ac.resume().then(()=>{if(ac===this.ac&&!this.asleep)this.apply()}).catch(()=>{})
     this.installMotor()
   }
   initGraph(ac){
     this.ac=ac
     this.inside=undefined
     ac.addEventListener?.('statechange',()=>{
-      if(ac===this.ac&&!this.asleep&&ac.state==='interrupted')ac.resume().catch(()=>{})
+      if(ac!==this.ac)return
+      if(!this.asleep&&ac.state==='interrupted'){
+        this.setSession(true)
+        ac.resume().catch(()=>{})
+      }else if(!this.asleep&&ac.state==='running'){
+        this.apply()
+        if(this.simple?.active)this.simple.pump()
+      }
     })
     this.mix=bus(ac,ceiling(ac),0)
     this.fx=bus(ac,this.mix,0)
@@ -206,14 +271,12 @@ export class AudioDirector{
     let url
     if(ac.audioWorklet&&window.AudioWorkletNode){
       try{
-        url=URL.createObjectURL(new Blob([motorWorklet],{type:'text/javascript'}))
+        url=URL.createObjectURL(new Blob([motorWorklet],{type:'application/javascript'}))
         try{
           await ac.audioWorklet.addModule(url)
-        }catch(error){
-          // Chromium can treat a blob created by a file page as a separate
-          // opaque origin. The exact same standalone module works inline.
-          if(location.protocol!=='file:')throw error
-          await ac.audioWorklet.addModule('data:text/javascript;charset=utf-8,'+encodeURIComponent(motorWorklet))
+        }catch{
+          // Chromium on file: or strict iOS WebViews can reject blob: worklets.
+          await ac.audioWorklet.addModule('data:application/javascript;charset=utf-8,'+encodeURIComponent(motorWorklet))
         }
         if(ac!==this.ac)return
         const node=this.motor=new AudioWorkletNode(ac,'verona',{
@@ -273,6 +336,7 @@ export class AudioDirector{
     move(this.glass.gain,inside?-8.1:0,t,.064)
   }
   apply(){
+    this.setSession(!this.prefs.muted&&this.prefs.sfx>0)
     if(!this.ac)return
     const t=this.ac.currentTime,p=this.prefs
     move(this.mix.gain,p.muted?0:.804,t,.032)
@@ -284,12 +348,13 @@ export class AudioDirector{
   }
   sleep(value){
     this.asleep=value
+    this.setSession(!value)
     if(!this.ac)return
     this.syncMotor()
     if(value){
       this.cues.clear(true)
       this.ac.suspend().catch(()=>{})
-    }else this.ac.resume().catch(()=>{})
+    }else this.ac.resume().then(()=>{if(this.ac&&!this.asleep)this.apply()}).catch(()=>{})
   }
   paused(value){
     this.pause=value

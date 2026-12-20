@@ -300,6 +300,7 @@ export class Strada {
     }
     if(name==='sound'){
       p.muted=!p.muted
+      if(!p.muted)this.audio.start()
       this.applyPrefs()
       this.audio.cue('tap')
     }

@@ -50,6 +50,7 @@ export class Input {
         this.deck.begin(e,target)
       }
     })
+    for(const ev of ['touchstart','touchend','click'])addEventListener(ev,()=>{if(app.ready)unlock()},{passive:true})
     addEventListener('pointermove',e=>this.deck.move(e),{passive:true})
     for(const ev of ['pointerup','lostpointercapture','pointercancel'])addEventListener(ev,e=>this.deck.end(e.pointerId))
     addEventListener('resize',()=>this.deck.clear())
