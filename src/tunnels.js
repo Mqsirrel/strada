@@ -173,6 +173,49 @@ export function readTunnelSurvey(buffer,materials=[]){
   }
 }
 
+const yieldSlice=()=>new Promise(resolve=>setTimeout(resolve,0))
+async function readTunnelSurveyAsync(buffer,materials=[]){
+  const root=new T.Group()
+  root.name='Gallerie'
+  const view=new DataView(buffer)
+  if(view.getUint32(0,true)!==0x314c4147)throw Error('Unsupported tunnel survey')
+  const count=view.getUint32(4,true)
+  const spans=tunnels.map(([a,b],i)=>{
+    const group=new T.Group()
+    group.name='Galleria '+a
+    group.visible=false
+    root.add(group)
+    const origin=roadPoint((a+b)*.5)
+    return {a,b,group,origin,frames:sampleBore(a,b,origin),blocks:[],material:materials[i]}
+  })
+  let offset=8,slice=performance.now()
+  for(let i=0;i<count;i++){
+    const a=view.getUint16(offset,true),b=view.getUint16(offset+2,true)
+    const span=spans.find(q=>q.a===a&&q.b===b)
+    if(!span)throw Error('Tunnel does not match the current road survey')
+    offset=unpackBlock(buffer,offset,span)
+    if(performance.now()-slice>7){await yieldSlice();slice=performance.now()}
+  }
+  if(offset!==buffer.byteLength)throw Error('Invalid tunnel data length')
+  for(const span of spans)span.frames=null
+  return {
+    root,
+    update(d,view,around=false){
+      const ahead=view?view.ahead-42:728,back=around&&view?view.back-15:226
+      const factor=view?Math.max(1,view.verge*.98):1
+      for(const row of spans){
+        row.group.visible=d>row.a-ahead-36&&d<row.b+back+29
+        if(!row.group.visible)continue
+        for(const q of row.blocks){
+          const near=Math.max(q.start-d,d-q.end)
+          q.mesh.visible=d>q.start-ahead&&d<q.end+back
+          q.mesh.geometry.drawRange.count=near>151*factor?q.far:near>61*factor?q.mid:q.full
+        }
+      }
+    }
+  }
+}
+
 export async function loadTunnels(u,images){
   const [buffer,atlas]=await Promise.all([
     binary('./models/tunnels.bin').then(async response=>{
@@ -192,7 +235,7 @@ export async function loadTunnels(u,images){
     vertexShader:vertex,fragmentShader:common+fragment,
     side:T.DoubleSide
   }))
-  return readTunnelSurvey(buffer,materials)
+  return readTunnelSurveyAsync(buffer,materials)
 }
 
 const vertex=/*glsl*/`

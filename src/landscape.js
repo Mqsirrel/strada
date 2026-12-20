@@ -49,13 +49,18 @@ export class Landscape {
     for(const kind of ['road','grove','soil'])for(const i of this[kind].keys()){
       if(!this.contains(kind,i))this[kind].delete(i)
     }
-    // Position changes smaller than one chunk ordinarily enqueue two items.
-    for(let i=0;i<=this.ahead;i++){
-      add('road',i)
-      if(i<=this.forest)add('grove',i)
-      if(i<this.rear){add('road',-i-1);add('grove',-i-1)}
-      if(i===2){add('soil',0);add('soil',1);add('soil',-1)}
+    // Prioritise all near road chunks before grove/soil so the worker finishes
+    // starting corridor geometry while assets are still downloading.
+    add('road',0)
+    for(let i=1;i<=Math.max(this.ahead,this.rear);i++){
+      if(i<=this.rear)add('road',-i)
+      if(i<=this.ahead)add('road',i)
     }
+    for(let i=0;i<=Math.max(this.forest,this.rear);i++){
+      if(i<=this.forest)add('grove',i)
+      if(i>0&&i<=this.rear)add('grove',-i)
+    }
+    add('soil',0);add('soil',1);add('soil',-1)
     this.advance()
   }
   advance(){

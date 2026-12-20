@@ -99,7 +99,7 @@ export class Strada {
     const report=loaderProgress(loader,document.getElementById('loadMessage'),!!window.__stradaFiles)
     report(0,t('openingRoute'))
     const game=this.game=new Renderer(canvas,v=>report(.54*v,t(v<.49?'loadingLandscape':'preparingRoad')))
-    await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()},{eager:staging,cockpit:staging||this.prefs.camera===4}),this.trial.prepare(this.prefs.best,staging)])
+    await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()},{eager:staging,cockpit:staging||this.prefs.camera===4,lazyWarm:!staging}),this.trial.prepare(this.prefs.best,staging)])
     this.hud.chart.attach(game)
     this.workTimer=new WorkTimer(game.r.getContext())
     const sample=this.audio.surfaceMaps(game.rig.u,game.r,game.funivia?.run)
@@ -111,7 +111,15 @@ export class Strada {
     this.journey.begin(this.state)
     report(.55,t('preparingLight'))
     await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,t('preparingLight')),this.prefs.camera===4)])
-    report(.97,t('readyAt'))
+    if(!staging&&game.primeFirstFrame){
+      report(.95,t('readyAt'))
+      if(typeof requestAnimationFrame==='function')await new Promise(resolve=>requestAnimationFrame(resolve))
+      game.primeFirstFrame(this.state)
+      report(.98,t('readyAt'))
+      if(typeof requestAnimationFrame==='function')await new Promise(resolve=>requestAnimationFrame(resolve))
+    }else{
+      report(.97,t('readyAt'))
+    }
     game.draw(this.state,0,null,true)
     this.samples=1;this.dirty=false
     this.hud.update(this.state,performance.now(),0)

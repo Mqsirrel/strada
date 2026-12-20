@@ -250,60 +250,42 @@ function unpackIndices(deltas){
   for(let i=0,k=0;i<indices.length;i++)indices[i]=k=(k+deltas[i])&65535
   return indices
 }
-export function readSurvey(buffer,material){
-  const root=new T.Group()
-  root.name='I ponti'
-  const view=new DataView(buffer)
-  if(view.getUint32(0,true)!==0x35544e50)throw Error('Unsupported bridge mesh data')
-  const count=view.getUint32(4,true)
-  const rows=bridges.map(([a,b])=>{
-    const span=new T.Group()
-    span.name='Viaduct '+a
-    span.visible=false
-    root.add(span)
-    // The survey increases monotonically toward -Z. A small allowance covers
-    // both the average slope of a bend and the width of the pedestrian deck.
-    const z0=roadPoint(a).z,z1=roadPoint(b).z
-    const arcAt=z=>a+(b-a)*((z-z0)/(z1-z0))
-    return {a,b,span,arcAt,blocks:[]}
-  })
-  let offset=8
-  for(let i=0;i<count;i++){
-    const a=view.getFloat32(offset,true),b=view.getFloat32(offset+4,true)
-    const row=rows.find(item=>item.a===a&&item.b===b)
-    if(!row)throw Error('Bridge survey does not match route')
-    const center=new T.Vector3().fromArray(new Float32Array(buffer,offset+8,3))
-    const geo=new T.BufferGeometry()
-    const min=new T.Vector3().fromArray(new Float32Array(buffer,offset+20,3))
-    const max=new T.Vector3().fromArray(new Float32Array(buffer,offset+32,3))
-    geo.boundingBox=new T.Box3(min,max)
-    geo.boundingSphere=geo.boundingBox.getBoundingSphere(new T.Sphere())
-    const n=view.getUint32(offset+44,true),full=view.getUint32(offset+48,true),slots=view.getUint32(offset+52,true)
-    const low=view.getUint16(offset+56,true),medium=view.getUint16(offset+58,true)
-    offset+=60
-    const packed=new Uint8Array(buffer,offset,slots*12);offset+=packed.length
-    // Copy the short attribute planes so the decompressed survey buffer
-    // can be released at the end of this load.
-    const normal=new Int8Array(buffer,offset,n*4).slice();offset+=n*4
-    const colour=new Uint8Array(buffer,offset,n*4).slice();offset+=n*4
-    const ids=new Uint16Array(buffer,offset,n);offset+=n*2
-    const index=unpackIndices(new Uint16Array(buffer,offset,full));offset+=full*2
-    if((n+full)&1)offset+=2
-    geo.setIndex(new T.BufferAttribute(index,1))
-    geo.setAttribute('position',new T.BufferAttribute(unpackPositions(packed,slots,ids),3))
-    geo.setAttribute('packedNormal',new T.BufferAttribute(normal,4))
-    geo.setAttribute('finish',new T.BufferAttribute(colour,4,true))
-    const mesh=new T.Mesh(geo,material)
-    mesh.position.copy(center)
-    mesh.updateMatrix()
-    mesh.matrixAutoUpdate=false
-    mesh.name='Bridge '+a+' / '+(row.span.children.length+1)
-    mesh.renderOrder=1
-    row.span.add(mesh)
-    const start=row.arcAt(max.z+center.z)-6,end=row.arcAt(min.z+center.z)+6
-    row.blocks.push({start,end,full,low,medium,mesh})
-  }
-  if(offset!==buffer.byteLength)throw Error('Invalid bridge data length')
+const yieldSlice=()=>new Promise(resolve=>setTimeout(resolve,0))
+function readSurveyBlock(buffer,view,offset,rows,material){
+  const a=view.getFloat32(offset,true),b=view.getFloat32(offset+4,true)
+  const row=rows.find(item=>item.a===a&&item.b===b)
+  if(!row)throw Error('Bridge survey does not match route')
+  const center=new T.Vector3().fromArray(new Float32Array(buffer,offset+8,3))
+  const geo=new T.BufferGeometry()
+  const min=new T.Vector3().fromArray(new Float32Array(buffer,offset+20,3))
+  const max=new T.Vector3().fromArray(new Float32Array(buffer,offset+32,3))
+  geo.boundingBox=new T.Box3(min,max)
+  geo.boundingSphere=geo.boundingBox.getBoundingSphere(new T.Sphere())
+  const n=view.getUint32(offset+44,true),full=view.getUint32(offset+48,true),slots=view.getUint32(offset+52,true)
+  const low=view.getUint16(offset+56,true),medium=view.getUint16(offset+58,true)
+  offset+=60
+  const packed=new Uint8Array(buffer,offset,slots*12);offset+=packed.length
+  const normal=new Int8Array(buffer,offset,n*4).slice();offset+=n*4
+  const colour=new Uint8Array(buffer,offset,n*4).slice();offset+=n*4
+  const ids=new Uint16Array(buffer,offset,n);offset+=n*2
+  const index=unpackIndices(new Uint16Array(buffer,offset,full));offset+=full*2
+  if((n+full)&1)offset+=2
+  geo.setIndex(new T.BufferAttribute(index,1))
+  geo.setAttribute('position',new T.BufferAttribute(unpackPositions(packed,slots,ids),3))
+  geo.setAttribute('packedNormal',new T.BufferAttribute(normal,4))
+  geo.setAttribute('finish',new T.BufferAttribute(colour,4,true))
+  const mesh=new T.Mesh(geo,material)
+  mesh.position.copy(center)
+  mesh.updateMatrix()
+  mesh.matrixAutoUpdate=false
+  mesh.name='Bridge '+a+' / '+(row.span.children.length+1)
+  mesh.renderOrder=1
+  row.span.add(mesh)
+  const start=row.arcAt(max.z+center.z)-6,end=row.arcAt(min.z+center.z)+6
+  row.blocks.push({start,end,full,low,medium,mesh})
+  return offset
+}
+function finishSurvey(root,rows){
   return {
     root,
     update(d,view,around=false){
@@ -320,6 +302,40 @@ export function readSurvey(buffer,material){
       }
     }
   }
+}
+function initSurvey(buffer){
+  const root=new T.Group()
+  root.name='I ponti'
+  const view=new DataView(buffer)
+  if(view.getUint32(0,true)!==0x35544e50)throw Error('Unsupported bridge mesh data')
+  const count=view.getUint32(4,true)
+  const rows=bridges.map(([a,b])=>{
+    const span=new T.Group()
+    span.name='Viaduct '+a
+    span.visible=false
+    root.add(span)
+    const z0=roadPoint(a).z,z1=roadPoint(b).z
+    const arcAt=z=>a+(b-a)*((z-z0)/(z1-z0))
+    return {a,b,span,arcAt,blocks:[]}
+  })
+  return {root,view,count,rows}
+}
+export function readSurvey(buffer,material){
+  const {root,view,count,rows}=initSurvey(buffer)
+  let offset=8
+  for(let i=0;i<count;i++)offset=readSurveyBlock(buffer,view,offset,rows,material)
+  if(offset!==buffer.byteLength)throw Error('Invalid bridge data length')
+  return finishSurvey(root,rows)
+}
+async function readSurveyAsync(buffer,material){
+  const {root,view,count,rows}=initSurvey(buffer)
+  let offset=8,slice=performance.now()
+  for(let i=0;i<count;i++){
+    offset=readSurveyBlock(buffer,view,offset,rows,material)
+    if(performance.now()-slice>7){await yieldSlice();slice=performance.now()}
+  }
+  if(offset!==buffer.byteLength)throw Error('Invalid bridge data length')
+  return finishSurvey(root,rows)
 }
 
 export async function loadBridges(u,images){
@@ -341,5 +357,5 @@ export async function loadBridges(u,images){
     vertexShader:bridgeVertex,fragmentShader:common+bridgeFragment,
     side:T.DoubleSide
   })
-  return readSurvey(buffer,material)
+  return readSurveyAsync(buffer,material)
 }

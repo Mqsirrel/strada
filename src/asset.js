@@ -46,7 +46,7 @@ let pooled
 export function binary(path){
   if(pooled===undefined){
     const content=globalThis.document?.getElementById?.('strada-packs')?.textContent
-    pooled=content?packedModels(JSON.parse(content),url=>fetch(url)):null
+    pooled=content?packedModels(JSON.parse(content),url=>fetch(url,{credentials:'same-origin'})):null
   }
-  return pooled?pooled(path):fetch(asset(path))
+  return pooled?pooled(path):fetch(asset(path),{credentials:'same-origin'})
 }

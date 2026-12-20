@@ -10,7 +10,20 @@ const html=await readFile('dist/index.html','utf8')
 const modulePath=html.match(/<script[^<>]*src="\.\/(assets\/[^"]+?\.js)"/)?.[1]
 const stylesPath=html.match(/<link[^<>]*href="\.\/(assets\/[^"]+?\.css)"/)?.[1]
 if(!modulePath||!stylesPath)throw Error('Missing production files. Run the Vite build first.')
-const css=await readFile('dist/'+stylesPath,'utf8')
+let css=await readFile('dist/'+stylesPath,'utf8')
+// Inline any self-hosted WOFF2 fonts so the single-file edition renders
+// Arabic typography identically offline.
+for(const match of [...css.matchAll(/url\(\.\/([^")]+\.woff2)\)/g)]){
+  const fontFile=match[1].replace(/^\.\//,'')
+  const candidates=['dist/'+fontFile,'dist/assets/'+fontFile.split('/').pop()]
+  for(const candidate of candidates){
+    try{
+      const data=await readFile(candidate)
+      css=css.replaceAll(match[0],'url(data:font/woff2;base64,'+data.toString('base64')+')')
+      break
+    }catch{}
+  }
+}
 const licence=await readFile('node_modules/three/LICENSE','utf8')+'\nQR Code Generator\n'+await readFile('QR-LICENSE.txt','utf8')
 // The first plate is visible even as the browser parses the offline archive.
 const poster='data:image/webp;base64,'+(await readFile('dist/plates/2.webp')).toString('base64')

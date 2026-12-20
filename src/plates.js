@@ -55,7 +55,7 @@ export function showPlates(loader){
     index=1
     frames[0].addEventListener('error',()=>{clearTimeout(timer);queue(0)},{once:true})
     queue(frames[0].complete&&!frames[0].naturalWidth?0:3880)
-  }else queue(0)
+  }else queue(2200)
   return ()=>{
     closed=true;clearTimeout(timer)
     // The title fades over the first complete frame. Free decoded memory

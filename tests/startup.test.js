@@ -182,3 +182,47 @@ test('Parallel linking overlaps two small batches but serialises alternate layou
     else delete globalThis.navigator
   }
 })
+
+test('gatherPrograms exclude skips entire subtrees and handheld warmDevice uploads before single-shader compiles',async()=>{
+  const geo=new T.BoxGeometry()
+  const make=name=>{const m=new T.Mesh(geo,new T.ShaderMaterial());m.name=name;return m}
+  const scene=new T.Scene(),parent=new T.Group(),child=make('skippedChild'),keep=make('kept'),sky=make('sky')
+  parent.add(child)
+  scene.add(parent,keep,sky)
+  const programs=gatherPrograms([scene],new Set(),new Set([parent]))
+  assert.deepEqual(programs.map(p=>p.name),['kept','sky'])
+
+  const events=[]
+  const mainTarget=new T.WebGLRenderTarget(1,1)
+  const tex=new T.Texture({width:2,height:2})
+  let target=null
+  const r={
+    extensions:{has:()=>false},
+    getRenderTarget:()=>target,
+    setRenderTarget:t=>{target=t},
+    getContext:()=>({isContextLost:()=>false}),
+    properties:{get:()=>({currentProgram:{getUniforms:()=>{},getAttributes:()=>{}}})},
+    initTexture:()=>events.push('upload'),
+    async compileAsync(group){
+      assert.equal(group.children.length,1)
+      events.push('compile')
+    }
+  }
+  const trails={mesh:make('trails')},leaves={mesh:make('leaves')},precipitation={mesh:make('rain')}
+  scene.add(trails.mesh,leaves.mesh,precipitation.mesh)
+  const game={
+    r,scene,camera:new T.PerspectiveCamera(),sky,car:make('car'),reflector:make('refl'),
+    stage:new T.Group(),nature:{root:new T.Group(),sets:[]},basin:{root:make('basin')},
+    optics:{passes:Array.from({length:5},(_,i)=>make('pass'+i))},
+    shadowDepth:new T.MeshDepthMaterial(),mainTarget,handheld:true,
+    rig:{weather:0},trails,leaves,precipitation,crashes:{root:parent,wear:tex},
+    u:{tex:{value:tex}},preloadMaps:['tex']
+  }
+  await warmDevice(game)
+  assert.equal(events[0],'upload')
+  assert.equal(events.indexOf('compile'),events.lastIndexOf('upload')+1)
+  assert(!game._warmedPrograms.has(trails.mesh.material.id+'/0/0'))
+  assert(!game._warmedPrograms.has(leaves.mesh.material.id+'/0/0'))
+  assert(!game._warmedPrograms.has(precipitation.mesh.material.id+'/0/0'))
+  assert(!game._warmedPrograms.has(child.material.id+'/0/0'))
+})

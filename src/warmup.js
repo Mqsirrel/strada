@@ -4,26 +4,39 @@ import {impactPrograms} from './damage.js'
 // Queue a small number of programs per submission. WebGL separates the
 // variants for linear offscreen targets and the final sRGB presentation.
 // Wrapping the meshes for compilation avoids reparenting the live scene.
-export function gatherPrograms(roots,seen=new Set()){
+export function gatherPrograms(roots,seen=new Set(),exclude=null){
   const items=[]
   const visit=o=>{
-    if(!o?.isMesh&&!o?.isPoints&&!o?.isLine)return
-    const list=Array.isArray(o.material)?o.material:[o.material]
-    for(const material of list){
-      if(!material?.isMaterial)continue
-      const key=material.id+'/'+Number(!!o.isInstancedMesh)+'/'+Number(!!o.instanceColor)
-      if(seen.has(key))continue
-      seen.add(key)
-      const proxy=Object.create(o)
-      proxy.material=material
-      proxy.children=[]
-      items.push(proxy)
+    if(!o||exclude?.has(o))return
+    if(o.isMesh||o.isPoints||o.isLine){
+      const list=Array.isArray(o.material)?o.material:[o.material]
+      for(const material of list){
+        if(!material?.isMaterial)continue
+        const key=material.id+'/'+Number(!!o.isInstancedMesh)+'/'+Number(!!o.instanceColor)
+        if(seen.has(key))continue
+        seen.add(key)
+        const proxy=Object.create(o)
+        proxy.material=material
+        proxy.children=[]
+        items.push(proxy)
+      }
     }
+    const children=o.children
+    if(children?.length)for(let i=0;i<children.length;i++)visit(children[i])
   }
-  for(const root of roots)root?.traverse(visit)
+  for(const root of roots)visit(root)
   return items
 }
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0))
+const nextFrame=()=>
+  typeof requestAnimationFrame==='function'&&!globalThis.document?.hidden
+    ? new Promise(resolve=>{
+        let done=false
+        const finish=()=>{if(!done){done=true;resolve()}}
+        requestAnimationFrame(finish)
+        setTimeout(finish,40)
+      })
+    : tick()
 
 // Texture upload and program linking are the two steps that can otherwise
 // stall the very first drive. No animation or frame is drawn in this stage.
@@ -33,22 +46,36 @@ export async function warmDevice(g,progress,interior=false){
   const scene=g.scene
   const [resolve,isolate,scatter,film,air]=g.optics.passes
   const seen=new Set()
+  const deferExtras=!!(g.handheld||g.lazyWarm)
+  const exclude=deferExtras?new Set():null
   const main=[g.car,g.reflector,g.stage,g.sky,g.nature.root,g.basin.root,g.sprigs?.root,g.ivy?.root]
-  if(!g.handheld)main.push(g.trails?.mesh,g.leaves?.mesh,g.precipitation?.mesh)
-  else if(g.rig?.weather&&g.rig.weather!==3&&g.precipitation?.mesh)main.push(g.precipitation.mesh)
-  if(g.crashes&&!g.handheld){
-    g.crashes.prepareBodies?.([g.car.data,...(g.trafficData??[])])
+  if(!deferExtras){
+    main.push(g.trails?.mesh,g.leaves?.mesh,g.precipitation?.mesh)
+  }else{
+    if(g.trails?.mesh)exclude.add(g.trails.mesh)
+    if(g.leaves?.mesh)exclude.add(g.leaves.mesh)
+    if(g.rig?.weather&&g.rig.weather!==3&&g.precipitation?.mesh)main.push(g.precipitation.mesh)
+    else if(g.precipitation?.mesh)exclude.add(g.precipitation.mesh)
+  }
+  if(g.crashes&&!deferExtras){
+    g.crashes.prepareBodies?.([g.car.data,...(g.trafficData??[]).filter(Boolean)])
     g.impactPrograms??=impactPrograms([g.car,g.reflector],g.crashes)
     main.splice(2,0,...g.impactPrograms,g.crashes.root)
+  }else if(deferExtras&&g.crashes?.root){
+    exclude.add(g.crashes.root)
   }
   // Link the complete driver view early. A late cabin batch otherwise
   // leaves one heavy program running on its own at the end of startup.
-  if(interior||g.cockpit?.root?.isObject3D)main.splice(main.indexOf(g.stage),0,g.cockpit?.root)
+  if(interior||g.cockpitLoaded&&g.cockpit?.root?.isObject3D||!deferExtras&&g.cockpit?.root?.isObject3D){
+    main.splice(main.indexOf(g.stage),0,g.cockpit?.root)
+  }else if(deferExtras&&g.cockpit?.root){
+    exclude.add(g.cockpit.root)
+  }
   // Only a few of the tunnels, timing gates, waterfalls and houses are
   // visible at the first corner. Include their hidden meshes nevertheless.
   main.push(scene,g.cockpit?.sunMap?.scene)
-  if(g.materials?.stream&&!g.handheld)main.push(new T.Mesh(g.sky.geometry,g.materials.stream))
-  const programs=gatherPrograms([...main,resolve,isolate,scatter,air],seen)
+  if(g.materials?.stream&&!deferExtras)main.push(new T.Mesh(g.sky.geometry,g.materials.stream))
+  const programs=gatherPrograms([...main,resolve,isolate,scatter,air],seen,exclude)
   // Override materials for the two shadow passes.
   const rock=g.nature.sets[5]
   if(rock){
@@ -57,8 +84,9 @@ export async function warmDevice(g,progress,interior=false){
     programs.push(instance)
   }
   programs.push(new T.Mesh(g.sky.geometry,g.shadowDepth))
+  const overlap=!!r.extensions?.has?.('KHR_parallel_shader_compile')
   const jobs=[]
-  const size=5
+  const size=deferExtras?(!overlap||g.handheld?1:2):5
   let row=[]
   for(const item of programs){
     // A material can be compiled with several different vertex layouts.
@@ -94,12 +122,11 @@ export async function warmDevice(g,progress,interior=false){
   // Three tracks the current program by material, so a shared material
   // must be fully queried before compiling its next instance variant.
   const owner=new Set()
-  const overlap=!!r.extensions?.has?.('KHR_parallel_shader_compile')
   const rows=jobs.map((_,i)=>i)
   const lanes=!overlap?1:jobs.length>9&&globalThis.navigator?.hardwareConcurrency>=8?3:2
   let lastYield=performance.now()
-  const maybeYield=async()=>{
-    if(performance.now()-lastYield>12){await tick();lastYield=performance.now()}
+  const maybeYield=async(force=false)=>{
+    if(force||performance.now()-lastYield>=12){await nextFrame();lastYield=performance.now()}
   }
   trace?.('pipeline',lanes)
   const compile=async()=>{
@@ -143,7 +170,10 @@ export async function warmDevice(g,progress,interior=false){
       step(1,'Preparing the light')
     }
   }
-  await Promise.all([...Array.from({length:lanes},compile),upload()])
+  // Complete texture uploads before shader compilation to prevent concurrent
+  // WebGL pipeline deadlocks on mobile and integrated GPU drivers.
+  await upload()
+  await Promise.all(Array.from({length:lanes},compile))
   g._warmedTextures=textures
   g._warmedPrograms=seen
   trace?.('warmed')
@@ -170,9 +200,10 @@ export async function warmRoot(g,roots){
     if(r.getContext().isContextLost())return
     r.initTexture(tex)
     warmedTex.add(tex)
+    await nextFrame()
     await idle()
   }
-  const size=3
+  const size=1
   for(let i=0;i<programs.length;i+=size){
     if(r.getContext().isContextLost())return
     const chunk=programs.slice(i,i+size)
@@ -190,12 +221,13 @@ export async function warmRoot(g,roots){
       program?.getUniforms()
       program?.getAttributes()
     }
+    await nextFrame()
     await idle()
   }
 }
 export async function warmCrash(g){
   if(!g?.crashes||g.impactPrograms)return
-  g.crashes.prepareBodies?.([g.car.data,...(g.trafficData??[])])
+  g.crashes.prepareBodies?.([g.car.data,...(g.trafficData??[]).filter(Boolean)])
   g.impactPrograms=impactPrograms([g.car,g.reflector],g.crashes)
   const tex=g.crashes.wear
   if(tex?.image&&g.r?.initTexture&&!g.r.getContext().isContextLost()){

@@ -17,6 +17,7 @@ export function mipSize(file,w,h,small,maxSide){
   return [Math.max(1,w>>shift),Math.max(1,h>>shift)]
 }
 
+const mobileFiles=new Set([...compact,'botany.webp','beads.webp','chip.webp','weather.webp'])
 const normal=new T.TextureLoader()
 const path=file=>asset('./surface/'+file)
 const mobilePath=file=>asset('./surface/m/'+file)
@@ -24,7 +25,7 @@ function decodeImg(img){
   return img?.decode?img.decode().catch(()=>{}):Promise.resolve()
 }
 export async function materialImage(file,bank){
-  if(!bank||!compact.has(file)){
+  if(!bank||!mobileFiles.has(file)){
     const t=await normal.loadAsync(path(file))
     await decodeImg(t.image)
     return t
@@ -48,7 +49,7 @@ export class SurfaceImages {
   }
   async sample(file,small){
     let original,preScaled=false
-    if(small&&compact.has(file)&&this.useMobileFiles){
+    if(small&&mobileFiles.has(file)&&this.useMobileFiles){
       try{
         original=await this.source.loadAsync(mobilePath(file))
         preScaled=true

@@ -585,7 +585,11 @@ export async function loadVillages(u,renderer,images){
     if(width)plots.push({d:obj.d,l:obj.l,width:width*obj.sx,depth:7.08*obj.sz})
   }
   const material=villageSurface(u,atlas,shelter)
-  renderer?.initTexture(atlas);renderer?.initTexture(shelter)
+  if(renderer?.initTexture){
+    renderer.initTexture(atlas)
+    await new Promise(resolve=>setTimeout(resolve,0))
+    renderer.initTexture(shelter)
+  }
   const root=new T.Group()
   root.name='Case di lago'
   let last=-Infinity,warming=false

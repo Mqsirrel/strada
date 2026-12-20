@@ -19,8 +19,23 @@ export function parseOnda(data){
   t.needsUpdate=true
   return t
 }
+export function neutralOnda(){
+  const t=new T.DataTexture(new Uint8Array(16).fill(128),2,2)
+  t.name='Onda / neutral'
+  t.wrapS=t.wrapT=T.RepeatWrapping
+  t.minFilter=T.LinearMipmapLinearFilter
+  t.magFilter=T.LinearFilter
+  t.generateMipmaps=true
+  t.needsUpdate=true
+  return t
+}
 export async function ondaData(){
   const resource=await binary('./surface/onda.bin')
   if(!resource.ok)throw Error('Missing wind spectrum')
-  return parseOnda(await resource.arrayBuffer())
+  const data=await resource.arrayBuffer()
+  if(new Uint8Array(data)[0]===31){
+    const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
+    return parseOnda(await new Response(stream).arrayBuffer())
+  }
+  return parseOnda(data)
 }

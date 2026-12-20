@@ -8,8 +8,8 @@ import assert from 'node:assert/strict'
 // cars independent, so visiting the garage is still optional. Already
 // compressed files (e.g. dashboard and terrain) keep their original URLs.
 const sets=[
-  ['start',['0.car','pass.bin','pace.bin']],
-  ['traffic',Array.from({length:6},(_,i)=>i+'-lite.car')],
+  ['start',['0.car','0-lite.car','pass.bin','pace.bin']],
+  ['traffic',Array.from({length:5},(_,i)=>(i+1)+'-lite.car')],
   ['scenery',['argine','crinale','cronometro','falesia','ivy','lampglass','pietra','rami','sottobosco'].map(n=>n+'.bin')],
   ['landmarks',['cascata','forte','funivia','osservatorio','porto','stella'].map(n=>n+'.bin')],
   ['settlements',['villages.bin']],
@@ -42,11 +42,7 @@ export async function buildPacks(root){
   }
   const manifest={files,groups}
   const markup=[
-    '<script type="application/json" id="strada-packs">'+JSON.stringify(manifest)+'</script>',
-    ...[...hints,'models/bridges.bin','models/lago.bin'].map(name=>{
-      const high=name.startsWith('models/set-start-')||name==='models/lago.bin'
-      return '<link rel="preload" href="./'+name+'" as="fetch" crossorigin="anonymous"'+(high?' fetchpriority="high"':'')+'>'
-    })
+    '<script type="application/json" id="strada-packs">'+JSON.stringify(manifest)+'</script>'
   ]
   console.log('Geometry',Object.keys(files).length,'files in',groups.length,'bundles.',total,'to',transfers,'bytes')
   return {manifest,content,markup}

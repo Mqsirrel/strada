@@ -111,48 +111,66 @@ const fragment=/*glsl*/`
   }
 `
 
+const yieldSlice=()=>new Promise(resolve=>setTimeout(resolve,0))
+function buildTile(buffer,view,p,material){
+  const uint=()=>{const r=view.getUint32(p,true);p+=4;return r}
+  const bytes=n=>{const a=new Uint8Array(buffer,p,n);p+=n;return a}
+  const pole=uint()|0
+  const parts=uint(),list=[]
+  let vertices=0,indices=0
+  for(let j=0;j<parts;j++){
+    const n=uint(),k=uint()
+    const xyz=new Int16Array(bytes(n*6).slice().buffer)
+    const normal=new Int8Array(buffer,p,n*3);p+=n*3
+    const color=bytes(n*4)
+    const idx=new Uint16Array(bytes(k*2).slice().buffer)
+    list.push({n,k,xyz,normal,color,idx})
+    vertices+=n;indices+=k
+  }
+  const coords=new Float32Array(vertices*3),normals=new Int8Array(vertices*3),colours=new Uint8Array(vertices*4),faces=new Uint16Array(indices)
+  let v=0,f=0
+  for(const {n,k,xyz,normal,color,idx} of list){
+    for(let j=0;j<n*3;j++)coords[3*v+j]=xyz[j]*.125
+    normals.set(normal,v*3);colours.set(color,v*4)
+    for(let j=0;j<k;j++)faces[f+j]=idx[j]+v
+    v+=n;f+=k
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.BufferAttribute(coords,3))
+  g.setAttribute('normal',new T.BufferAttribute(normals,3,true))
+  g.setAttribute('finish',new T.BufferAttribute(colours,4,true))
+  g.setIndex(new T.BufferAttribute(faces,1))
+  g.computeBoundingSphere()
+  const m=new T.Mesh(g,material)
+  m.position.set(-2048,0,-pole)
+  m.name='Lago / '+pole
+  m.layers.set(6)
+  m.renderOrder=18
+  m.updateMatrixWorld(true)
+  m.matrixWorldAutoUpdate=m.matrixAutoUpdate=false
+  return [m,p]
+}
 function parse(buffer,material){
   const tiles=[],view=new DataView(buffer)
-  let p=0
-  function uint(){const r=view.getUint32(p,true);p+=4;return r}
-  const bytes=n=>{const a=new Uint8Array(buffer,p,n);p+=n;return a}
-  if(uint()!==0x4f47414c)throw Error('Lake survey header missing')
-  const count=uint()
+  if(view.getUint32(0,true)!==0x4f47414c)throw Error('Lake survey header missing')
+  const count=view.getUint32(4,true)
+  let p=8
   for(let i=0;i<count;i++){
-    const pole=uint()|0
-    const parts=uint(),list=[]
-    let vertices=0,indices=0
-    for(let j=0;j<parts;j++){
-      const n=uint(),k=uint()
-      const xyz=new Int16Array(bytes(n*6).slice().buffer)
-      const normal=new Int8Array(buffer,p,n*3);p+=n*3
-      const color=bytes(n*4)
-      const idx=new Uint16Array(bytes(k*2).slice().buffer)
-      list.push({n,k,xyz,normal,color,idx})
-      vertices+=n;indices+=k
-    }
-    const coords=new Float32Array(vertices*3),normals=new Int8Array(vertices*3),colours=new Uint8Array(vertices*4),faces=new Uint16Array(indices)
-    let v=0,f=0
-    for(const {n,k,xyz,normal,color,idx} of list){
-      for(let j=0;j<n*3;j++)coords[3*v+j]=xyz[j]*.125
-      normals.set(normal,v*3);colours.set(color,v*4)
-      for(let j=0;j<k;j++)faces[f+j]=idx[j]+v
-      v+=n;f+=k
-    }
-    const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.BufferAttribute(coords,3))
-    g.setAttribute('normal',new T.BufferAttribute(normals,3,true))
-    g.setAttribute('finish',new T.BufferAttribute(colours,4,true))
-    g.setIndex(new T.BufferAttribute(faces,1))
-    g.computeBoundingSphere()
-    const m=new T.Mesh(g,material)
-    m.position.set(-2048,0,-pole)
-    m.name='Lago / '+pole
-    m.layers.set(6)
-    m.renderOrder=18
-    m.updateMatrixWorld(true)
-    m.matrixWorldAutoUpdate=m.matrixAutoUpdate=false
-    tiles.push(m)
+    const [m,next]=buildTile(buffer,view,p,material)
+    tiles.push(m);p=next
+  }
+  if(p!==buffer.byteLength)throw Error('Lake survey data is truncated')
+  return tiles
+}
+async function parseAsync(buffer,material){
+  const tiles=[],view=new DataView(buffer)
+  if(view.getUint32(0,true)!==0x4f47414c)throw Error('Lake survey header missing')
+  const count=view.getUint32(4,true)
+  let p=8,slice=performance.now()
+  for(let i=0;i<count;i++){
+    const [m,next]=buildTile(buffer,view,p,material)
+    tiles.push(m);p=next
+    if(performance.now()-slice>7){await yieldSlice();slice=performance.now()}
   }
   if(p!==buffer.byteLength)throw Error('Lake survey data is truncated')
   return tiles
@@ -170,12 +188,12 @@ export function reflectionBudget(d,view,around){
 }
 
 class Basin{
-  constructor(buf,u,cape){
+  constructor(buf,u,cape=null){
     this.u=u
     this.material=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:common+skyFunctions+fragment,side:T.DoubleSide,uniforms:u})
     const root=this.root=new T.Group()
     root.name='Shores of Lago di Sera'
-    this.tiles=[...parse(buf,this.material),...parse(cape,this.material)]
+    this.tiles=[...parse(buf,this.material),...(cape?parse(cape,this.material):[])]
     for(const tile of this.tiles)root.add(tile)
     this.target=new T.WebGLRenderTarget(524,258,{depthBuffer:true})
     this.target.texture.name='Lago / east bank reflection'
@@ -187,6 +205,11 @@ class Basin{
     this.q=new T.Quaternion()
     u.lagoMap={value:this.target.texture}
     u.lagoVP={value:new T.Matrix4()}
+  }
+  addTiles(tiles){
+    if(!tiles?.length)return
+    this.tiles.push(...tiles)
+    this.root.add(...tiles)
   }
   update(r,camera,force,all,view){
     const c=this.cam,eye=camera.position,u=this.u
@@ -241,6 +264,22 @@ class Basin{
   }
 }
 
+export function readLakePack(){
+  try{
+    const text=globalThis.document?.getElementById?.('strada-packs')?.textContent
+    if(!text)return null
+    const lago=JSON.parse(text)?.lago
+    return Array.isArray(lago)&&lago.length===2?lago:null
+  }catch{return null}
+}
+async function chartUrl(url){
+  const res=await fetch(url,{credentials:'same-origin'})
+  if(!res.ok)throw Error('Could not read the lake tiles')
+  const data=await res.arrayBuffer()
+  if(new Uint8Array(data)[0]!==31)return data
+  const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return new Response(stream).arrayBuffer()
+}
 async function chart(name){
   const res=await binary('./models/'+name+'.bin')
   if(!res.ok)throw Error('Could not read the lake tiles')
@@ -250,7 +289,34 @@ async function chart(name){
   return new Response(stream).arrayBuffer()
 }
 
-export async function loadBasin(u){
-  const [lake,cape]=await Promise.all([chart('lago'),chart('promontorio')])
-  return new Basin(lake,u,cape)
+export async function loadBasin(u,opts={}){
+  const {eager=false}=opts
+  const split=readLakePack()
+  if(!eager){
+    const lake=split?await chartUrl(split[0]):await chart('lago')
+    return new Basin(lake,u,null)
+  }
+  const [lake,far,cape]=await Promise.all([
+    split?chartUrl(split[0]):chart('lago'),
+    split?chartUrl(split[1]):Promise.resolve(null),
+    chart('promontorio')
+  ])
+  const basin=new Basin(lake,u,cape)
+  if(far)basin.addTiles(parse(far,basin.material))
+  return basin
 }
+export async function loadBasinFar(basin){
+  const split=readLakePack()
+  if(!split)return basin
+  const buf=await chartUrl(split[1])
+  const tiles=await parseAsync(buf,basin.material)
+  basin.addTiles(tiles)
+  return basin
+}
+export async function loadPromontorio(basin){
+  const buf=await chart('promontorio')
+  const tiles=await parseAsync(buf,basin.material)
+  basin.addTiles(tiles)
+  return basin
+}
+export {Basin}

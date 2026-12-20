@@ -5,8 +5,9 @@ import {parseHTML} from 'linkedom'
 import {setLang,getLang,isRtl,t,sectionName,savedLang} from '../src/i18n.js'
 import {steeringAt,TouchDeck} from '../src/touch.js'
 import {Drive} from '../src/drive.js'
-import {SurfaceImages} from '../src/surface-images.js'
+import {SurfaceImages,materialImage} from '../src/surface-images.js'
 import {neutralBosco} from '../src/bosco.js'
+import {neutralOnda} from '../src/onda.js'
 
 test('Arabic is default with RTL direction, complete key switching, and persistence',()=>{
   const prevDoc=globalThis.document
@@ -142,4 +143,39 @@ test('SurfaceImages uses mobile pre-scaled files when enabled and neutralBosco c
   assert.equal(placeholder.image.width,2)
   assert.equal(placeholder.image.height,2)
   assert.equal(placeholder.image.depth,2)
+
+  const ondaPlaceholder=neutralOnda()
+  assert.equal(ondaPlaceholder.isDataTexture,true)
+  assert.equal(ondaPlaceholder.image.width,2)
+  assert.equal(ondaPlaceholder.image.height,2)
+
+  // Verify botany, beads, chip, weather route through mobileFiles when enabled.
+  const routed=[]
+  const mobileSource={
+    async loadAsync(url){
+      routed.push(url)
+      return {width:512,height:512,decode:async()=>{}}
+    }
+  }
+  const mobileBank=new SurfaceImages(true,0,8192,null,mobileSource)
+  mobileBank.useMobileFiles=true
+  for(const f of ['botany.webp','beads.webp','chip.webp','weather.webp']){
+    await materialImage(f,mobileBank)
+  }
+  assert.deepEqual(routed,[
+    './surface/m/botany.webp',
+    './surface/m/beads.webp',
+    './surface/m/chip.webp',
+    './surface/m/weather.webp'
+  ])
+})
+
+test('Self-hosted IBM Plex Sans Arabic font is configured with Arabic unicode-range and zero external URLs',async()=>{
+  const css=await readFile(new URL('../src/style.css',import.meta.url),'utf8')
+  assert.match(css,/font-family:"IBM Plex Sans Arabic"/)
+  assert.match(css,/unicode-range:U\+0600-06FF/)
+  assert.match(css,/font-display:swap/)
+  assert.doesNotMatch(css,/https?:\/\//)
+  const woff=await readFile(new URL('../src/fonts/ibm-plex-sans-arabic-400.woff2',import.meta.url))
+  assert.equal(woff.subarray(0,4).toString('ascii'),'wOF2')
 })
